@@ -1,8 +1,8 @@
-/* DOMUS • Мебельная студия — витрина-конструктор v1.0.1.
+/* DOMUS • Мебельная студия — витрина-конструктор v1.0.2.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v1.0.1';
+  var VER = 'v1.0.2';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
@@ -27,6 +27,7 @@
   }
   function localDay() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   var ERR = {
+    stf_auth: 'Сессия сотрудника закончилась. Войдите снова.', stf_bad: 'Пароль не подошёл.', need_nda: 'Сначала подтвердите соглашение о конфиденциальности.', no_access: 'Нет доступа к этому разделу.', job_taken: 'Заказ уже взял другой сотрудник.', no_job: 'Заказ не найден.', need_photo: 'Приложите фото этапа.', bad_role: 'Выберите роль.', pw_short: 'Пароль — от 6 символов.', pw_dup: 'Такой пароль уже у другого сотрудника — придумайте другой.', role_used: 'Сначала переведите сотрудников с этой роли.', no_staff: 'Сотрудник не найден.',
     need_consent: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.', consent_required: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.',
     no_gateway: 'Витрина ещё не подключена к таблице: владельцу нужно нажать «ВСЁ В ОДНОМ» в пульте.',
     network: 'Нет связи с интернетом или сервером. Проверьте соединение и попробуйте ещё раз.',
@@ -282,6 +283,7 @@
     if (!sh) return '<div class="err">' + esc(S.err) + '</div><button class="btn pri" data-act="retry">🔄 Повторить</button>';
     if (S.cat) return viewFloor();
     h += (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '');
+    h += '<button class="btn pri calcmain" data-act="ctor">🧩 Конструктор мебели (Собрать и посчитать)</button>';
     h += '<button class="btn pri calcmain" data-act="calc" data-id="">📐 Рассчитать стоимость по моему фото / эскизу</button>';
     h += topHTML();
     h += '<div class="search srow">' + fbtnHTML() + '<div class="sbox"><input id="q" type="search" placeholder="🔍 Поиск: название, состав, цена" value="' + esc(S.q) + '" autocomplete="off"><button class="clr' + (S.q ? '' : ' hid') + '" id="qclr" data-act="clearq" aria-label="Очистить поиск">✕</button></div></div>';
@@ -342,7 +344,7 @@
   function viewMore() {
     var bu = bookUrl();
     return '<h2>☰ Ещё</h2><div class="verbar">Версия приложения: <b>' + VER + '</b></div><div class="more"><button class="mi" data-act="refreshapp"><b>🔄</b><span>Обновить приложение и каталог<small>свежие файлы и данные</small></span><i>›</i></button>' + MORE.filter(function (m) { return m[0] !== 'game' || gameOn(); }).map(function (m) { return '<button class="mi" data-act="sub" data-id="' + m[0] + '"><b>' + m[1] + '</b><span>' + m[2] + (m[3] ? '<small>' + m[3] + '</small>' : '') + '</span><i>›</i></button>'; }).join('') +
-      '<button class="mi" data-act="share"><b>📤</b><span>Поделиться приложением DOMUS<small>отправить ссылку друзьям</small></span><i>›</i></button><button class="mi" data-act="privacy"><b>🛡️</b><span>Политика конфиденциальности</span><i>›</i></button>' + (bu ? '<a class="mi" href="' + esc(bu) + '" target="_blank" rel="noopener"><b>📅</b><span>Забронировать дату в Онлайн-записях<small>профиль в «ЗКО Онлайн-записи» · VIP Premium</small></span><i>↗</i></a>' : '') +
+      '<button class="mi" data-act="ctor"><b>🧩</b><span>Конструктор мебели (Собрать и посчитать)<small>чертёж и цена прямо на экране</small></span><i>›</i></button><button class="mi" data-act="share"><b>📤</b><span>Поделиться приложением DOMUS<small>отправить ссылку друзьям</small></span><i>›</i></button><button class="mi" data-act="privacy"><b>🛡️</b><span>Политика конфиденциальности</span><i>›</i></button>' + (bu ? '<a class="mi" href="' + esc(bu) + '" target="_blank" rel="noopener"><b>📅</b><span>Забронировать дату в Онлайн-записях<small>профиль в «ЗКО Онлайн-записи» · VIP Premium</small></span><i>↗</i></a>' : '') +
       (setting('instagram') ? '<a class="mi" href="' + esc(setting('instagram')) + '" target="_blank" rel="noopener"><b>📷</b><span>Мы в Instagram</span><i>↗</i></a>' : '') + '</div>';
   }
   function viewGallery() {
@@ -395,12 +397,16 @@
     '🛡️ «Политика конфиденциальности» — в «☰ Ещё» и внизу страницы; перед отправкой заявки нужно отметить согласие на обработку данных.',
     '▦ Переключатель вида каталога: сетка, список, крупные карточки и лента.',
     '📲 Приложение можно установить на экран телефона (iPhone и Android).'];
-  function whatsNewHTML() {
+  var CHLOG = null;
+  function loadChlog() { fetch('changelog.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.versions) { CHLOG = j; if (S.tab === 'more' || S.tab === 'newsview') { try { render(); } catch (e) {} } } }, function () {}); }
+  function pubList(v) { return '<h3>' + esc(v.v) + (v.date ? ' · ' + esc(v.date) : '') + '</h3><ul class="news">' + (v.public || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }
+  function whatsNewHTML() {   // только список public: закрытый team посетителям не отдаётся
+    if (CHLOG) return '<h2>✨ Что нового</h2><div class="box">' + CHLOG.versions.map(pubList).join('') + '</div>';
     return '<h2>✨ Что нового в ' + VER + '</h2><div class="box"><ul class="news">' + NEWS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
   }
   function showNews() {
     var el = document.createElement('div'); el.className = 'lb news-lb';
-    el.innerHTML = '<div class="nbox"><h2>✨ Что нового в ' + VER + '</h2><ul class="news">' + NEWS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><button class="btn pri" data-act="newsok">Понятно, спасибо!</button></div>';
+    el.innerHTML = '<div class="nbox"><h2>✨ Что нового в ' + VER + '</h2><ul class="news">' + ((CHLOG && CHLOG.versions[0] && CHLOG.versions[0].public) || NEWS).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><button class="btn pri" data-act="newsok">Понятно, спасибо!</button></div>';
     document.body.appendChild(el);
   }
   function refreshApp() {
@@ -906,6 +912,8 @@
       case 'retry': return loadShop().then(render);
       case 'theme': setTheme(id); return;
       case 'calc': return openCalc(id);
+      case 'ctor': return openLazy('DOMUSCTOR', 'ctor.js');
+      case 'staffin': return openLazy('DOMUSSTAFF', 'staff.js');
       case 'calcclose': var cb = t.closest('.calc-lb'); if (cb) cb.remove(); return;
       case 'calcsend': return sendCalc(t);
       case 'cat': S.cat = id; S.sub2 = ''; S.q = ''; render(); return window.scrollTo(0, 0);
@@ -1020,6 +1028,10 @@
   /* ---------- скрытый вход: удержание 2 сек на плашке версии во вкладке «Ещё»; видимой кнопки нет ---------- */
   var LP = null, LPX = 0, LPY = 0;
   function lpStop() { if (LP) { clearTimeout(LP); LP = null; } }
+  function openLazy(g, file) {   // подключаем тяжёлые модули только когда они нужны
+    if (window[g]) return window[g].open();
+    var sc = document.createElement('script'); sc.src = file + '?v=' + VER; sc.onload = function () { if (window[g]) window[g].open(); }; document.head.appendChild(sc);
+  }
   function openAdmin() {
     if (window.DOMUSADM) return window.DOMUSADM.open();
     var sc = document.createElement('script'); sc.src = 'admin.js?v=' + VER;
@@ -1035,7 +1047,7 @@
   document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.verbar')) e.preventDefault(); });
   window.DOMUS = { S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf };
   function boot() {
-    upInit();
+    upInit(); loadChlog();
     var th = ls('theme'); setTheme(th === 'light' || th === 'dark' ? th : 'emerald');
     var vv = ls('vmode'); S.view = ['grid', 'list', 'big', 'reels'].indexOf(vv) >= 0 ? vv : 'grid'; S.hdr = ls('hdr') === 1;
     var pz0 = ls('prize'); S.prize = pz0 && pz0.exp > Date.now() ? pz0 : null;

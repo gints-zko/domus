@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — «Режим администратора» v1.0.1 (модуль admin.js).
+/* DOMUS • Мебельная студия — «Режим администратора» v1.0.2 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль хозяйки здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -56,7 +56,7 @@
   }
   function loginUI() {
     shell(); $('.adm-top').innerHTML = ''; $('.adm-back').innerHTML = ''; $('.adm-drawer').innerHTML = ''; setDrawer(false); $('.adm-ban').innerHTML = ''; $('.adm-main').innerHTML = '';
-    modal('<h2>🔐 Вход в Пульт управления</h2><p class="muted">Введите Мастер-пароль (или личный пароль хозяйки).</p>' + pwField('adm-pw') + '<div id="adm-err" class="adm-err"></div><button class="btn pri" data-a="login">Войти</button><button class="btn" data-a="exit">Закрыть</button>');
+    modal('<h2>🔐 Вход в Пульт управления</h2><p class="muted">Введите Мастер-пароль (или личный пароль хозяйки).</p>' + pwField('adm-pw') + '<div id="adm-err" class="adm-err"></div><button class="btn pri" data-a="login">Войти</button><button class="btn" data-a="staffgo">👷 Я сотрудник — вход в кабинет</button><button class="btn" data-a="exit">Закрыть</button>');
     var i = $('#adm-pw'); if (i) { i.focus(); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); }); }
   }
   function doLogin() {
@@ -93,7 +93,7 @@
     $('.adm-back').innerHTML = A.view !== 'floors' ? '<div class="adm-crumbs"><button class="chip" data-a="floors">🏠 К витрине</button></div>' : '';
     drawDrawer();
     drawBanner();
-    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'afilters') drawFilters(); else if (A.view === 'atexts') drawTexts(); else if (A.view === 'adeals') drawDeals(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else drawFloors();
+    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'afilters') drawFilters(); else if (A.view === 'atexts') drawTexts(); else if (A.view === 'adeals') drawDeals(); else if (A.view === 'ajobs') drawJobs(); else if (A.view === 'astaff') drawStaff(); else if (A.view === 'acprice') drawCPrice(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else drawFloors();
     H.hydrate();
   }
 
@@ -107,7 +107,7 @@
       '<div class="adm-dr-st' + (dirty ? ' dirty' : '') + '">' + (dirty ? '⏳ Есть неопубликованные правки (' + A.dirty + ')' : '✅ Всё опубликовано') + '</div>' +
       '<button class="btn pri' + (dirty ? '' : ' soft') + '" data-a="publish">🚀 Опубликовать изменения</button>' +
       '<div class="adm-dr-sec">Рабочие разделы</div>' +
-      it('stock', '📒 Книга учёта') + it('astats', '📊 Статистика') + it('agame', '🎁 Настройка игры') + it('catalog', '🗂️ Управление каталогом') + it('anews', '🛠️ Обновления админки') + it('adeals', '💰 Сделки и Бухгалтерия') + it('afilters', '🎛 Фильтры витрины') + it('atexts', '📝 Тексты витрины и памятки') +
+      it('stock', '📒 Книга учёта') + it('astats', '📊 Статистика') + it('agame', '🎁 Настройка игры') + it('catalog', '🗂️ Управление каталогом') + it('anews', '🛠️ Обновления админки') + it('ajobs', '📋 Сделки (Воронка заказов)') + it('adeals', '💰 Бухгалтерия и Касса') + it('astaff', '👥 Сотрудники и роли') + it('acprice', '🧩 Цены конструктора') + it('afilters', '🎛 Фильтры витрины') + it('atexts', '📝 Тексты витрины и памятки') +
       '<div class="adm-dr-bot"><button class="btn" data-a="draftmenu">🧹 Очистить черновики</button><button class="btn" data-a="logout">🚪 Выйти</button></div>';
     root.classList.toggle('adm-dr-on', DRW);
   }
@@ -373,6 +373,7 @@
       '☑️ Пустая галочка согласия на обработку персональных данных в корзине, расчёте по фото, призе и отзыве; в листах — столбец «согласие_пд».']]
   ];
   function drawANews() {
+    fetch('changelog.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) { if (A.view !== 'anews') return; $('.adm-main').innerHTML = '<h2>🛠️ Обновления для хозяйки и команды</h2><p class="muted">Закрытый список (team): посетителям не показывается.</p>' + j.versions.map(function (v) { return '<div class="box"><h3>' + esc(v.v) + (v.date ? ' · ' + esc(v.date) : '') + '</h3><ul class="news">' + (v.team || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }).join(''); }, function () {});
     $('.adm-main').innerHTML = '<h2>🛠️ Обновления админки</h2>' + ADM_NEWS.map(function (v) { return '<div class="box"><h3>' + esc(v[0]) + '</h3><ul class="news">' + v[1].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }).join('');
   }
   /* ---------- админская статистика ---------- */
@@ -641,7 +642,7 @@
   var DSN = {}; DST.forEach(function (x) { DSN[x[0]] = x[1]; });
   function mny(n) { return H.money(n) + ' ₸'; }
   function drawDeals() {
-    $('.adm-main').innerHTML = '<h2>💰 Сделки и Бухгалтерия</h2><div id="dl-body"><p class="muted">⏳ Загружаю…</p></div>';
+    $('.adm-main').innerHTML = '<h2>💰 Бухгалтерия и Касса</h2><div id="dl-body"><p class="muted">⏳ Загружаю…</p></div>';
     call('adm_deals').then(function (r) { A.dl = r; A.dlPer = A.dlPer || 'month'; A.dlSt = A.dlSt || 'all'; dlBody(); }).catch(function (x) { var el = $('#dl-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
   }
   function dlBody() {
@@ -741,7 +742,117 @@
   function agOddSum() { var s = (+$('#ag-j').value || 0) + (+$('#ag-m').value || 0) + (+$('#ag-l').value || 0), el = $('#ag-sum'); if (el) el.textContent = 'Всего призов на 100 игр: ' + s + (s > 100 ? ' — не больше 100!' : '') + '. Без приза: ' + Math.max(0, 100 - s) + '.'; }
   EXT.afilters = function () { setDrawer(false); A.view = 'afilters'; draw(); };
   EXT.atexts = function () { setDrawer(false); A.view = 'atexts'; draw(); };
+  EXT.staffgo = function () { closeModal(); if (root) { root.remove(); root = null; } var sc = window.DOMUSSTAFF; if (sc) return sc.open(); var s = document.createElement('script'); s.src = 'staff.js?v=' + H.VER; s.onload = function () { if (window.DOMUSSTAFF) window.DOMUSSTAFF.open(); }; document.head.appendChild(s); };
   EXT.adeals = function () { setDrawer(false); A.view = 'adeals'; draw(); };
+
+  /* =================== v1.0.2: Сделки (воронка), Сотрудники и роли, Цены конструктора =================== */
+  var LIGHTS = { red: '🔴 Свободно / ждёт', yellow: '🟡 В работе', green: '🟢 Сдано' };
+  function dur(ms) {
+    if (!(ms > 0)) return '—'; var m = Math.round(ms / 60000); if (m < 1) return 'меньше минуты';
+    var d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); m = m % 60;
+    return (d ? d + ' д ' : '') + (h ? h + ' ч ' : '') + (m && !d ? m + ' мин' : '').replace(/ $/, '');
+  }
+  function jobTimes(j) {
+    var st = A.jb ? A.jb.stages : {}, out = '';
+    ['measure', 'design', 'install'].forEach(function (k) {
+      var l = j.log[k]; if (!l) return;
+      out += '<div class="muted">' + esc(st[k] || k) + ': ' + (l.take ? '⏱ отклик 🔴→🟡 ' + dur(l.take - l.pool) : '⏳ ждёт с ' + dur((A.jb ? A.jb.now : Date.now()) - l.pool)) + (l.done ? ' · выполнение 🟡→🟢 ' + dur(l.done - l.take) : '') + (l.byName ? ' · ' + esc(l.byName) : '') + '</div>';
+    });
+    return out + (j.totalMs ? '<div><b>Общее время заказа: ' + dur(j.totalMs) + '</b></div>' : '');
+  }
+  function jobCard(j) {
+    var stn = (A.jb.stages || {})[j.stage] || j.stage;
+    return '<div class="box deal"><b>' + (j.st === 'red' ? '🔴' : j.st === 'yellow' ? '🟡' : '🟢') + ' ' + esc(j.id) + ' · ' + esc(j.client || '—') + '</b>' + (j.phone ? ' · <a href="https://wa.me/' + esc(j.phone) + '" target="_blank" rel="noopener">+' + esc(j.phone) + '</a>' : '') +
+      '<div>' + esc(stn) + ' — ' + esc(LIGHTS[j.st] || '') + (j.ownerName ? ' · ' + esc(j.ownerName) : '') + '</div><div class="muted pre">' + esc(String(j.summary || '').slice(0, 240)) + '</div>' + jobTimes(j) +
+      '<div class="adm-row">' + ['measure', 'design', 'install'].filter(function (k) { return j.log[k] && j.log[k].done; }).map(function (k) { return '<button class="chip" data-a="jbfile" data-id="' + esc(j.id) + '" data-p="' + k + '">📷 ' + esc((A.jb.stages[k] || k).replace(/^\S+\s/, '')) + '</button>'; }).join('') + '</div></div>';
+  }
+  function drawJobs() {
+    $('.adm-main').innerHTML = '<h2>📋 Сделки (Воронка заказов)</h2><p class="muted">Замер → Дизайн → Сборка/Монтаж. 🔴 свободно · 🟡 в работе · 🟢 сдано. Суммы и касса — в разделе «💰 Бухгалтерия и Касса».</p><div class="adm-row"><button class="btn pri" data-a="jbnew">➕ Заявка на замер</button></div><div id="jb-body"><p class="muted">⏳ Загружаю…</p></div>';
+    call('adm_jobs').then(function (r) { A.jb = r; jobsBody(); }).catch(function (x) { var el = $('#jb-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
+  }
+  function jobsBody() {
+    var el = $('#jb-body'); if (!el || !A.jb) return; var f = A.jbF || 'all', all = A.jb.jobs, c = { red: 0, yellow: 0, green: 0 }; all.forEach(function (j) { c[j.st]++; });
+    var list = all.filter(function (j) { return f === 'all' || j.st === f; });
+    el.innerHTML = '<div class="chips">' + [['all', 'Все · ' + all.length], ['red', '🔴 ' + c.red], ['yellow', '🟡 ' + c.yellow], ['green', '🟢 ' + c.green]].map(function (x) { return '<button class="chip' + (f === x[0] ? ' on' : '') + '" data-a="jbf" data-p="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' + (list.length ? list.map(jobCard).join('') : '<p class="muted">Заказов пока нет.</p>');
+  }
+  EXT.ajobs = function () { setDrawer(false); A.view = 'ajobs'; draw(); };
+  EXT.jbf = function (t) { A.jbF = t.getAttribute('data-p'); jobsBody(); };
+  EXT.jbnew = function () {
+    modal('<h2>➕ Заявка на выездной замер</h2><label>Клиент</label><input id="jn-c" maxlength="60"><label>Телефон</label><input id="jn-p" type="tel" placeholder="+7 777 123 45 67"><label>Что нужно (адрес, изделие)</label><textarea id="jn-s" maxlength="400"></textarea><div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="jbnewsave">💾 Создать</button><button class="btn" data-a="mclose">Закрыть</button>');
+  };
+  EXT.jbnewsave = function (b) {
+    lock(b); call('adm_jobNew', { client: $('#jn-c').value, phone: $('#jn-p').value, summary: $('#jn-s').value }).then(function () { closeModal(); toast('✅ Заявка попала в пул замерщиков 🔴'); drawJobs(); }).catch(function (x) { unlock(b); $('#ed-err').textContent = msg(x); });
+  };
+  EXT.jbfile = function (t) {
+    call('staff_jobFile', { id: t.getAttribute('data-id'), stage: t.getAttribute('data-p') }).then(function (r) { modal(r.pic ? '<img src="' + esc(r.pic) + '" alt="Фото этапа" style="max-width:100%;border-radius:12px"><button class="btn" data-a="mclose" style="margin-top:8px">Закрыть</button>' : '<p>Фото не найдено.</p><button class="btn" data-a="mclose">Закрыть</button>'); }).catch(function (x) { toast(msg(x)); });
+  };
+  /* --- сотрудники и роли --- */
+  function drawStaff() {
+    $('.adm-main').innerHTML = '<h2>👥 Сотрудники и роли</h2><div id="sf-body"><p class="muted">⏳ Загружаю…</p></div>';
+    call('adm_staff').then(function (r) { A.sf = r; staffBody(); }).catch(function (x) { var el = $('#sf-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
+  }
+  function staffBody() {
+    var r = A.sf, el = $('#sf-body'); if (!el || !r) return;
+    el.innerHTML = '<div class="adm-row"><button class="btn pri" data-a="sfnew">➕ Добавить сотрудника</button><button class="btn" data-a="sfresetall">🔒 Сбросить сессии всех</button></div>' +
+      (r.staff.length ? r.staff.map(function (s) {
+        return '<div class="box deal"><b>' + esc(s.name) + '</b> · ' + esc(s.roleTitle) + (s.active ? '' : ' · <i>отключён</i>') + '<div class="muted">' + (s.phone ? 'WhatsApp / Telegram: +' + esc(s.phone) : 'телефон не указан') + (s.tg ? ' · TG ID ' + esc(s.tg) : '') + '</div>' +
+          '<div>' + (s.agreed ? '✅ Соглашение подписано: ' + esc(fmtRu(s.agreed)) : '⏳ Соглашение ещё не подписано') + '</div>' +
+          '<div class="adm-row"><button class="chip" data-a="sfedit" data-id="' + esc(s.id) + '">✏️ Изменить / сменить пароль</button><button class="chip" data-a="sfreset" data-id="' + esc(s.id) + '">🔒 Сбросить сессии</button><button class="chip" data-a="sfdel" data-id="' + esc(s.id) + '">🗑</button></div></div>';
+      }).join('') : '<p class="muted">Сотрудников пока нет.</p>') +
+      '<h3>🎭 Роли и права</h3><p class="muted">Управление ценами, настройками сайта и паролями команды — только у Хозяйки, ни одной роли оно не выдаётся.</p>' +
+      r.roles.map(function (x) {
+        var custom = ['buh', 'measure', 'design', 'install'].indexOf(x.key) < 0;
+        return '<div class="box"><b>' + esc(x.title) + '</b><div class="muted">' + (+x.money ? '💰 Бухгалтерия и Касса' : '') + (+x.money && x.stage ? ' · ' : '') + (x.stage ? '📋 Сделки: этап «' + esc(x.stage === 'measure' ? 'Замер' : x.stage === 'design' ? 'Дизайн' : 'Сборка/Монтаж') + '»' : (+x.money ? '' : 'без прав')) + '</div>' + (custom ? '<div class="adm-row"><button class="chip" data-a="rledit" data-id="' + esc(x.key) + '">✏️</button><button class="chip" data-a="rldel" data-id="' + esc(x.key) + '">🗑</button></div>' : '') + '</div>';
+      }).join('') + '<button class="btn" data-a="rlnew">➕ Новая рабочая роль</button>' +
+      '<h3>🔒 Соглашение о конфиденциальности для команды</h3><p class="muted">Показывается сотруднику при первом входе (отдельно от клиентской Политики ПД).</p><textarea id="nda-t" rows="10" maxlength="4000">' + esc(r.nda) + '</textarea><div class="adm-row"><button class="btn pri" data-a="ndasave">💾 Сохранить текст</button><button class="btn" data-a="ndadef">↩️ Стандартный текст</button></div>';
+  }
+  function fmtRu(s) { var m = /^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(String(s)); return m ? m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4] : String(s); }
+  EXT.astaff = function () { setDrawer(false); A.view = 'astaff'; draw(); };
+  function sfForm(s) {
+    s = s || { name: '', phone: '', tg: '', role: A.sf.roles[1].key, active: true };
+    modal('<h2>' + (s.id ? '✏️ ' + esc(s.name) : '➕ Новый сотрудник') + '</h2><label>Имя</label><input id="sf-n" maxlength="60" value="' + esc(s.name) + '"><label>Телефон (WhatsApp / Telegram)</label><input id="sf-p" type="tel" placeholder="+7 777 123 45 67" value="' + esc(s.phone ? '+' + s.phone : '') + '">' +
+      '<label>Telegram ID (число, по желанию — дубль уведомлений)</label><input id="sf-t" inputmode="numeric" maxlength="20" value="' + esc(s.tg || '') + '"><label>Роль</label><select id="sf-r">' + A.sf.roles.map(function (x) { return '<option value="' + esc(x.key) + '"' + (s.role === x.key ? ' selected' : '') + '>' + esc(x.title) + '</option>'; }).join('') + '</select>' +
+      '<label>' + (s.id ? 'Новый личный пароль (оставьте пустым, чтобы не менять)' : 'Личный пароль (от 6 символов)') + '</label>' + pwField('sf-w', 'Пароль сотрудника') + '<label><input type="checkbox" id="sf-a"' + (s.active !== false ? ' checked' : '') + '> Доступ включён</label><div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="sfsave" data-id="' + esc(s.id || '') + '">💾 Сохранить</button><button class="btn" data-a="mclose">Закрыть</button>');
+  }
+  EXT.sfnew = function () { sfForm(null); };
+  EXT.sfedit = function (t) { var id = t.getAttribute('data-id'); sfForm(A.sf.staff.filter(function (x) { return x.id === id; })[0]); };
+  EXT.sfsave = function (b) {
+    var id = b.getAttribute('data-id'); lock(b);
+    call('adm_staffSave', { id: id || undefined, name: $('#sf-n').value, phone: $('#sf-p').value, tg: $('#sf-t').value, role: $('#sf-r').value, pw: $('#sf-w').value, active: $('#sf-a').checked }).then(function (r) { A.sf.staff = r.staff; closeModal(); staffBody(); toast('✅ Сохранено'); }).catch(function (x) { unlock(b); $('#ed-err').textContent = msg(x); });
+  };
+  EXT.sfdel = function (t) { var id = t.getAttribute('data-id'); if (!confirm('Удалить сотрудника? Его вход будет закрыт сразу.')) return; call('adm_staffDel', { id: id }).then(function (r) { A.sf.staff = r.staff; staffBody(); toast('Удалён'); }).catch(function (x) { toast(msg(x)); }); };
+  EXT.sfreset = function (t) { call('adm_staffReset', { id: t.getAttribute('data-id') }).then(function (r) { toast('🔒 Сессий сброшено: ' + r.n); }).catch(function (x) { toast(msg(x)); }); };
+  EXT.sfresetall = function () { if (!confirm('Сбросить сессии ВСЕХ сотрудников? Им придётся войти заново.')) return; call('adm_staffReset', {}).then(function (r) { toast('🔒 Сессий сброшено: ' + r.n); }).catch(function (x) { toast(msg(x)); }); };
+  EXT.ndasave = function (b) { lock(b); call('adm_ndaSave', { text: $('#nda-t').value }).then(function (r) { unlock(b); A.sf.nda = r.nda; toast('✅ Текст соглашения сохранён'); }).catch(function (x) { unlock(b); toast(msg(x)); }); };
+  EXT.ndadef = function () { $('#nda-t').value = A.sf.ndaDef; };
+  function rlForm(x) {
+    x = x || { title: '', money: 0, stage: '' };
+    modal('<h2>' + (x.key ? '✏️ Роль' : '➕ Новая рабочая роль') + '</h2><label>Название</label><input id="rl-t" maxlength="40" value="' + esc(x.title) + '"><label><input type="checkbox" id="rl-m"' + (+x.money ? ' checked' : '') + '> 💰 Доступ к «Бухгалтерии и Кассе»</label><label>📋 Сделки: какой этап видит роль</label><select id="rl-s"><option value="">— не работает со сделками —</option>' +
+      [['measure', 'Замер'], ['design', 'Дизайн'], ['install', 'Сборка / Монтаж']].map(function (y) { return '<option value="' + y[0] + '"' + (x.stage === y[0] ? ' selected' : '') + '>' + y[1] + '</option>'; }).join('') + '</select><p class="muted">Цены, настройки сайта и пароли команды роли выдать нельзя — это только у Хозяйки.</p><div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="rlsave" data-id="' + esc(x.key || '') + '">💾 Сохранить</button><button class="btn" data-a="mclose">Закрыть</button>');
+  }
+  EXT.rlnew = function () { rlForm(null); };
+  EXT.rledit = function (t) { var k = t.getAttribute('data-id'); rlForm(A.sf.roles.filter(function (x) { return x.key === k; })[0]); };
+  EXT.rlsave = function (b) { lock(b); call('adm_roleSave', { key: b.getAttribute('data-id') || undefined, title: $('#rl-t').value, money: $('#rl-m').checked, stage: $('#rl-s').value }).then(function (r) { A.sf.roles = r.roles; closeModal(); staffBody(); }).catch(function (x) { unlock(b); $('#ed-err').textContent = msg(x); }); };
+  EXT.rldel = function (t) { if (!confirm('Удалить роль?')) return; call('adm_roleDel', { key: t.getAttribute('data-id') }).then(function (r) { A.sf.roles = r.roles; staffBody(); }).catch(function (x) { toast(x && x.code === 'role_used' ? 'Сначала переведите сотрудников с этой роли.' : msg(x)); }); };
+  /* --- цены конструктора --- */
+  var CT_NAMES = { kstr: 'Кухня прямая', kcor: 'Кухня угловая', kU: 'Кухня П-образная', wswing: 'Шкаф распашной', wslide: 'Шкаф-купе', wmezz: 'Шкаф с антресолью', ward: 'Гардеробная', hall: 'Прихожая', tv: 'ТВ-зона', tumba: 'Тумба', bath: 'Ванная', bed: 'Спальня', kids: 'Детская', office: 'Офис' };
+  var CT_OPT = { led: 'LED-подсветка (за пог. м)', soft: 'Доводчики (за пог. м)', mezz: 'Антресоль (за пог. м)', mirror: 'Зеркало (за пог. м)' };
+  var CT_KIT = { basic: 'Базовый', opt: 'Оптимум', prem: 'Премиум' };
+  function drawCPrice() {
+    $('.adm-main').innerHTML = '<h2>🧩 Цены конструктора</h2><div id="cp-body"><p class="muted">⏳ Загружаю…</p></div>';
+    call('adm_staff').then(function (r) { A.sf = r; cpBody(); }).catch(function (x) { var el = $('#cp-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
+  }
+  function cpBody() {
+    var c = A.sf.cprices, el = $('#cp-body'); if (!el) return;
+    function inp(g, k, v, st) { return '<div><label>' + esc(g === 'rate' ? CT_NAMES[k] + ', ₸ за пог. м' : g === 'opts' ? CT_OPT[k] + ', ₸' : 'Комплектация «' + CT_KIT[k] + '», множитель') + '</label><input data-cp="' + g + '.' + k + '" type="number" inputmode="decimal" min="0" step="' + (st || 1) + '" value="' + esc(v) + '"></div>'; }
+    el.innerHTML = '<p class="muted">Ориентировочная цена в конструкторе = ставка × длина × высота-коэффициент + опции, затем множитель комплектации. Вилка «от/до» считается автоматически.</p><h3>Ставки по изделиям</h3><div class="adm-two">' + Object.keys(CT_NAMES).map(function (k) { return inp('rate', k, c.rate[k]); }).join('') + '</div><h3>Опции</h3><div class="adm-two">' + Object.keys(CT_OPT).map(function (k) { return inp('opts', k, c.opts[k]); }).join('') + '</div><h3>Комплектации</h3><div class="adm-two">' + Object.keys(CT_KIT).map(function (k) { return inp('kits', k, c.kits[k], 0.05); }).join('') + '</div><div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="cpsave">💾 Сохранить цены</button><button class="btn" data-a="cpdef">↩️ Стандартные цены</button>';
+  }
+  EXT.acprice = function () { setDrawer(false); A.view = 'acprice'; draw(); };
+  EXT.cpdef = function () { A.sf.cprices = JSON.parse(JSON.stringify(A.sf.cpriceDef)); cpBody(); };
+  EXT.cpsave = function (b) {
+    var cp = { rate: {}, kits: {}, opts: {} }; [].forEach.call(root.querySelectorAll('[data-cp]'), function (i) { var p = i.getAttribute('data-cp').split('.'); cp[p[0]][p[1]] = i.value; });
+    lock(b); call('adm_cpriceSave', { cp: cp }).then(function (r) { unlock(b); A.sf.cprices = r.cprices; toast('✅ Цены сохранены'); }).catch(function (x) { unlock(b); $('#ed-err').textContent = msg(x); });
+  };
 
   window.DOMUSADM = { open: open };
 })();
