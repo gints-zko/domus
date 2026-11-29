@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — «Режим администратора» v1.0.0 (модуль admin.js).
+/* DOMUS • Мебельная студия — «Режим администратора» v1.0.1 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль хозяйки здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -9,7 +9,7 @@
   function $(s, r) { return (r || root).querySelector(s); }
   var SESS_MS = 12 * 3600 * 1000;
   function sload() { var v = H.ls('adm_sess'); if (v && v.t && v.exp > Date.now()) return v; if (v) H.ls('adm_sess', null); return null; }
-  function ssave(t, exp) { H.ls('adm_sess', { t: t, exp: +exp > Date.now() ? +exp : Date.now() + SESS_MS }); H.ls('is_admin_device', 1); }   // с этого устройства статистика больше не считается
+  function ssave(t, exp) { H.ls('adm_sess', { t: t, exp: +exp > Date.now() ? +exp : Date.now() + SESS_MS }); H.ls('is_admin_device', 1); H.ls('team', 1); }   // с этого устройства статистика больше не считается
   function rnd() {
     var cs = 'abcdefghijklmnopqrstuvwxyz0123456789', a = '', i, u;
     try { u = new Uint8Array(12); window.crypto.getRandomValues(u); for (i = 0; i < 12; i++) a += cs.charAt(u[i] % 36); } catch (e) { a = ''; for (i = 0; i < 12; i++) a += cs.charAt(Math.floor(Math.random() * 36)); }
@@ -93,7 +93,7 @@
     $('.adm-back').innerHTML = A.view !== 'floors' ? '<div class="adm-crumbs"><button class="chip" data-a="floors">🏠 К витрине</button></div>' : '';
     drawDrawer();
     drawBanner();
-    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else drawFloors();
+    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'afilters') drawFilters(); else if (A.view === 'atexts') drawTexts(); else if (A.view === 'adeals') drawDeals(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else drawFloors();
     H.hydrate();
   }
 
@@ -107,7 +107,7 @@
       '<div class="adm-dr-st' + (dirty ? ' dirty' : '') + '">' + (dirty ? '⏳ Есть неопубликованные правки (' + A.dirty + ')' : '✅ Всё опубликовано') + '</div>' +
       '<button class="btn pri' + (dirty ? '' : ' soft') + '" data-a="publish">🚀 Опубликовать изменения</button>' +
       '<div class="adm-dr-sec">Рабочие разделы</div>' +
-      it('stock', '📒 Книга учёта') + it('astats', '📊 Статистика') + it('agame', '🎁 Настройка игры') + it('catalog', '🗂️ Управление каталогом') + it('anews', '🛠️ Обновления админки') + '<a class="btn adm-dr-it" href="pult.html" target="_blank" rel="noopener">🖥 Локальный Пульт (/pult)</a>' +
+      it('stock', '📒 Книга учёта') + it('astats', '📊 Статистика') + it('agame', '🎁 Настройка игры') + it('catalog', '🗂️ Управление каталогом') + it('anews', '🛠️ Обновления админки') + it('adeals', '💰 Сделки и Бухгалтерия') + it('afilters', '🎛 Фильтры витрины') + it('atexts', '📝 Тексты витрины и памятки') +
       '<div class="adm-dr-bot"><button class="btn" data-a="draftmenu">🧹 Очистить черновики</button><button class="btn" data-a="logout">🚪 Выйти</button></div>';
     root.classList.toggle('adm-dr-on', DRW);
   }
@@ -212,7 +212,7 @@
   function ensureStock() { return A.stock ? Promise.resolve() : call('adm_stock').then(function (r) { A.stock = r.items; }); }
   function setEditor(id, isNew) {
     var p = id ? A.shop.products.filter(function (x) { return x.id === id; })[0] : null;
-    A.ed = { kind: 'set', nid: rnd(), id: id || '', category: p ? p.category : cur(), photos: p ? p.photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid || '' }; }) : [], colors: p ? p.colors.slice() : [], parts: p ? p.parts.slice() : [], hidden: p ? !!p.hidden : false, hit: p ? !!p.hit : false, p: p, up: 0 };
+    A.ed = { kind: 'set', nid: rnd(), id: id || '', category: p ? p.category : cur(), photos: p ? p.photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid || '' }; }) : [], colors: p ? p.colors.slice() : [], facade: p ? (p.facade || []).slice() : [], hardware: p ? (p.hardware || []).slice() : [], style: p ? (p.style || []).slice() : [], shape: p ? (p.shape || []).slice() : [], parts: p ? p.parts.slice() : [], hidden: p ? !!p.hidden : false, hit: p ? !!p.hit : false, p: p, up: 0 };
     ensureStock().then(function () { setForm(); }, function (e) { toast(msg(e)); });
   }
   function qtyOf(id) { var r = (A.stock || []).filter(function (x) { return x[0] === id; })[0]; return r ? r : null; }
@@ -223,11 +223,11 @@
       '<label>Описание</label><textarea id="ed-desc" placeholder="Коротко: что за изделие, стиль, особенности">' + esc(p ? p.description : '') + '</textarea>' +
       '<label>Габариты / размеры</label><input id="ed-size" maxlength="120" placeholder="например: 2400 × 600 × 2100 мм" value="' + esc(p ? p.size || '' : '') + '"><label>Материалы</label><input id="ed-mat" maxlength="200" placeholder="ЛДСП, МДФ-эмаль, фурнитура Blum" value="' + esc(p ? p.materials || '' : '') + '"><label>Срок изготовления</label><input id="ed-term" maxlength="60" placeholder="например: 14–21 день" value="' + esc(p ? p.term || '' : '') + '"><label>Состав / комплектация (каждая позиция с новой строки)</label><textarea id="ed-comp" placeholder="Корпус — ЛДСП 16 мм\nФасады — МДФ-эмаль\nДоставка и монтаж">' + esc(p ? p.compound || '' : '') + '</textarea>' +
       '<div class="adm-two"><div><label>Цена, ₸</label><input id="ed-base" type="number" inputmode="numeric" min="0" value="' + (p ? p.base : '') + '"></div><div><label>Скидка, %</label><input id="ed-disc" type="number" inputmode="numeric" min="0" max="90" value="' + (p ? p.discount : 0) + '"></div></div><div id="ed-final" class="muted"></div>' +
-      '<label>Цвет / фильтры</label><div id="ed-colors" class="chips wrap"></div><div class="adm-row"><input id="ed-newcol" placeholder="Новый цвет" maxlength="30"><button class="chip" data-a="addcol">＋</button></div>' +
+      '<label>Цвет / фильтры</label><div id="ed-colors" class="chips wrap"></div><div class="adm-row"><input id="ed-newcol" placeholder="Новый цвет" maxlength="30"><button class="chip" data-a="addcol">＋</button></div>' + tagsHTML() +
       '<label>🔗 Штучные позиции из Книги учёта</label><div id="ed-parts" class="chips wrap"></div><input id="ed-pq" type="search" placeholder="Поиск позиции по первым буквам" autocomplete="off"><div id="ed-pres"></div>' +
       '<div class="adm-row"><button class="chip" data-a="svis" id="ed-vis"></button><button class="chip" data-a="shit" id="ed-hit"></button></div>' +
       '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="ssave" id="ed-save">💾 Сохранить</button>' + '<button class="btn" data-a="mclose">Закрыть</button>');
-    setPhotosDraw(); setColorsDraw(); setPartsDraw(); setVisDraw(); setFinalDraw();
+    setPhotosDraw(); setColorsDraw(); tagsDraw(); setPartsDraw(); setVisDraw(); setFinalDraw();
   }
   function setPhotosDraw() {
     var e = A.ed, el = $('#ed-photos'); if (!el) return;
@@ -254,7 +254,7 @@
     el.innerHTML = res.length ? res.map(function (r) { return '<button class="adm-pr" data-a="padd" data-id="' + esc(r[0]) + '"><span>' + esc(r[1]) + '</span><b class="' + (r[2] === 0 ? 'red' : '') + '">' + r[2] + ' шт</b></button>'; }).join('') : '<p class="muted">Не найдено в Книге учёта.</p>';
   }
   function setPayload(over) {
-    var e = A.ed, f = { id: e.id || undefined, category: e.category, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, compound: $('#ed-comp').value, size: $('#ed-size').value, materials: $('#ed-mat').value, term: $('#ed-term').value, colors: e.colors, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit };
+    var e = A.ed, f = { id: e.id || undefined, category: e.category, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, compound: $('#ed-comp').value, size: $('#ed-size').value, materials: $('#ed-mat').value, term: $('#ed-term').value, colors: e.colors, facade: e.facade, hardware: e.hardware, style: e.style, shape: e.shape, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit };
     return Object.assign(f, over || {});
   }
   function setSave() {
@@ -360,6 +360,12 @@
 
   /* ---------- «🛠️ Обновления админки» — техническое для хозяйки (посетителям не показывается) ---------- */
   var ADM_NEWS = [
+    ['v1.0.1', ['🎛 Выдвижной фильтр на витрине: цена, цвет, материал фасадов, фурнитура, стиль, конструкция. Списки правятся в «🎛 Фильтры витрины», а теги изделия — в карточке изделия.',
+      '📝 «Тексты витрины и памятки»: частые вопросы (добавить / изменить / удалить), доставка и оплата, уход за мебелью; переключатель карточки «Забронировать дату в Онлайн-записях» (по умолчанию выключен).',
+      '💰 «Сделки и Бухгалтерия»: воронка из 4 статусов, аванс и остаток, расходы, сводка за день / неделю / месяц / всё время, расчёт в WhatsApp; кнопка «➕ В сделки» в Телеграме и «📥 Заявки → в сделки».',
+      '☀️ Утреннее напоминание в Телеграм о замерах и установках на сегодня.',
+      '🎁 Игра: шансы на 100 игр (пресеты 1 / 3 / 5 и 3 / 6 / 9 или свои цифры), призы и число попыток.',
+      '📊 «Команда DOMUS»: устройства с вводом пароля больше никогда не попадают в статистику; кнопка сброса тестовых визитов.']],
     ['v1.0.0', ['🪑 «DOMUS • Мебельная студия»: каталог мебели на заказ, супер-плашки разделов, карточки с габаритами, материалами и сроком изготовления.',
       '📐 Форма «Рассчитать стоимость по моему фото / эскизу»: заявки попадают в лист «Расчёты» и в Телеграм-бот; фото уходит только в закрытый канал.',
       '🌿☀️🌙 Три темы оформления с автоматической сменой логотипа.',
@@ -380,25 +386,27 @@
       '<div class="box stg"><div><b>' + d.visitors + '</b>👥 уникальных устройств</div><div><b>' + d.views + '</b>👁 просмотров</div><div><b>' + d.wa + '</b>🟢 клики WhatsApp</div><div><b>' + d.orders + '</b>🧾 заказов</div></div>' +
       '<div class="box"><b>Сумма заказов: ' + H.money(d.sum) + ' ₸</b><br><span class="muted">❤️ В избранное добавлено: ' + d.favs + '</span><br><span class="muted">📲 Установок приложения на телефон: ' + d.installs + '</span></div>' +
       '<div class="box"><h3>🏆 ТОП-5 наборов</h3>' + (d.top.length ? d.top.map(function (t, i) { return '<div class="adm-st"><span class="adm-sn">' + (i + 1) + '. ' + esc(t.title) + '</span><b>' + t.score + ' б. · кликов: ' + t.clicks + '</b></div>'; }).join('') : '<span class="muted">Пока нет данных.</span>') + '</div>' +
-      '<p class="muted">' + (r.start ? 'Отсчёт ведётся с ' + esc(r.start) + '.' : 'Отсчёт ведётся с самого начала.') + ' Ваши устройства (где вы входили в режим администратора) в статистику не попадают.</p>' +
-      '<button class="btn danger" data-a="asreset">🔄 Начать новый период отсчёта</button>';
+      '<p class="muted">' + (r.start ? 'Отсчёт ведётся с ' + esc(r.start) + '.' : 'Отсчёт ведётся с самого начала.') + ' Устройства «Команды DOMUS» (где хоть раз вводили пароль хозяйки или Мастер-пароль) в статистику не попадают никогда.</p>' +
+      '<button class="btn" data-a="asreset2">🧪 Сбросить тестовые визиты в 0</button><button class="btn danger" data-a="asreset">🔄 Начать новый период отсчёта</button>';
   }
   /* ---------- настройка игры ---------- */
-  var TIERN = { 1: 'Лёгкий (70%)', 2: 'Средний (25%)', 3: 'Джекпот (5%)' };
+  var TIERN = { 1: 'Лёгкий приз', 2: 'Средний приз', 3: 'Джекпот' };
   function drawAGame() {
     $('.adm-main').innerHTML = '<h2>🎁 Настройка игры «Счастливые карточки»</h2><div id="ag-body"><p class="muted">⏳ Загружаю…</p></div>';
     call('adm_game').then(function (r) {
       var el = $('#ag-body'); if (!el) return;
-      el.innerHTML = '<label class="chk"><input type="checkbox" id="ag-on"' + (r.on ? ' checked' : '') + '> 🎮 Игра включена (плавающая кнопка и пункт в «Ещё»)</label><p class="muted">Призы: у посетителя 3 попытки в день, выигрыш один на девять карточек. Купон действует 24 часа.</p>' +
+      el.innerHTML = '<label class="chk"><input type="checkbox" id="ag-on"' + (r.on ? ' checked' : '') + '> 🎮 Игра включена (плавающая кнопка и пункт в «Ещё»)</label><p class="muted">Купон действует 24 часа.</p>' +
+        '<div class="box"><h3>🎯 Шансы выигрыша на 100 игр</h3><div class="chips">' + ODDP.map(function (x) { return '<button class="chip" data-a="agpre" data-p="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div class="adm-two"><div><label>Джекпот</label><input id="ag-j" type="number" min="0" max="100" value="' + r.odds[0] + '"></div><div><label>Средний</label><input id="ag-m" type="number" min="0" max="100" value="' + r.odds[1] + '"></div></div><label>Лёгкий</label><input id="ag-l" type="number" min="0" max="100" value="' + r.odds[2] + '"><div class="muted" id="ag-sum"></div><label>Попыток в день (1–9)</label><input id="ag-tr" type="number" min="1" max="9" value="' + r.tries + '"></div>' +
         r.prizes.map(function (z) { return '<div class="box"><label class="chk"><input type="checkbox" data-pz="' + esc(z.id) + '"' + (z.on ? ' checked' : '') + '> ' + TIERN[z.tier] + '</label><input data-pt="' + esc(z.id) + '" maxlength="60" value="' + esc(z.text) + '"></div>'; }).join('') +
         '<div id="ag-err" class="adm-err"></div><button class="btn pri" data-a="agsave">💾 Сохранить настройки игры</button>';
+      agOddSum();
     }).catch(function (x) { var el = $('#ag-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
   }
   function gameSave(b) {
     var er = $('#ag-err'), pr = [];
     root.querySelectorAll('[data-pz]').forEach(function (c) { var id = c.getAttribute('data-pz'), t = root.querySelector('[data-pt="' + id + '"]'); pr.push({ id: id, on: c.checked, text: t ? t.value : '' }); });
     lock(b); er.textContent = '';
-    call('adm_gameSave', { on: $('#ag-on').checked, prizes: pr }).then(function (r) {
+    call('adm_gameSave', { on: $('#ag-on').checked, prizes: pr, odds: [$('#ag-j').value, $('#ag-m').value, $('#ag-l').value], tries: $('#ag-tr').value }).then(function (r) {
       unlock(b); if (S.shop && S.shop.settings) S.shop.settings.game = !!r.on; H.render(); toast(r.on ? '✅ Игра включена' : '⏸ Игра выключена');
     }).catch(function (x) { unlock(b); er.textContent = msg(x); });
   }
@@ -469,7 +477,9 @@
   /* ---------- события ---------- */
   function onInput(e) {
     var t = e.target;
-    if (t.id === 'st-q') { A.q = t.value; stockList(); }
+    if (t.id === 'dl-total' || t.id === 'dl-paid') { var du = $('#dl-due'); if (du) du.textContent = mny(Math.max(0, (+$('#dl-total').value || 0) - (+$('#dl-paid').value || 0))); }
+    else if (t.id === 'ag-j' || t.id === 'ag-m' || t.id === 'ag-l') agOddSum();
+    else if (t.id === 'st-q') { A.q = t.value; stockList(); }
     else if (t.id === 'cg-q') catList();
     else if (t.id === 'ed-pq') partsSearch();
     else if (t.id === 'ed-base' || t.id === 'ed-disc') setFinalDraw();
@@ -489,6 +499,7 @@
   function onClick(e) {
     var t = e.target.closest('[data-a]'); if (!t || !root.contains(t)) return;
     var a = t.getAttribute('data-a'), id = t.getAttribute('data-id'), ed = A && A.ed;
+    if (EXT[a]) return EXT[a](t, id);
     switch (a) {
       case 'login': return doLogin();
       case 'exit': return drop();
@@ -564,6 +575,173 @@
     }
   }
   function tileEditor2() { var e = A.ed, ti = $('#ed-title').value, em = $('#ed-emoji').value; tileEditor(e.id, e.isNew); $('#ed-title').value = ti; $('#ed-emoji').value = em; A.ed.cover = ''; $('#adm-tpv').innerHTML = tilePrev(); }
+
+  /* ======================  v1.0.1: фильтры, тексты, сделки и бухгалтерия, игра  ====================== */
+  var EXT = {};
+  var FGR = [['price', '💰 Цена (диапазоны)', 'по одному на строку: «до 150000», «150000-350000», «от 700000»'], ['colors', '🎨 Цвет / оттенок', 'по одному на строку'], ['facade', '🪵 Материал фасадов', 'по одному на строку'], ['hardware', '🔩 Фурнитура', 'по одному на строку'], ['style', '🏠 Стиль интерьера', 'по одному на строку'], ['shape', '📐 Конструкция / форма', 'по одному на строку']];
+  function rangeToText(r) { return r.min && r.max ? r.min + '-' + r.max : r.max ? 'до ' + r.max : 'от ' + r.min; }
+  function textToRange(l) {
+    l = String(l).replace(/\s/g, '').toLowerCase(); var m;
+    if ((m = /^до(\d+)$/.exec(l))) return '-' + m[1];
+    if ((m = /^от(\d+)$/.exec(l))) return m[1] + '-';
+    if ((m = /^(\d+)[-–—](\d+)$/.exec(l))) return m[1] + '-' + m[2];
+    return null;
+  }
+  function drawFilters() {
+    var f = (A.shop && A.shop.filters) || {}, h = '<h2>🎛 Фильтры витрины</h2><p class="muted">Списки выдвижного фильтра на главной. Пустой список на витрине скрывается сам. После сохранения изменения видны сразу.</p>';
+    FGR.forEach(function (g) {
+      var v = g[0] === 'price' ? (f.price || []).map(rangeToText) : (f[g[0]] || []);
+      h += '<div class="box"><label>' + g[1] + '</label><textarea id="fl-' + g[0] + '" style="min-height:96px" placeholder="' + esc(g[2]) + '">' + esc(v.join('\n')) + '</textarea></div>';
+    });
+    $('.adm-main').innerHTML = h + '<div id="fl-err" class="adm-err"></div><button class="btn pri" data-a="flsave">💾 Сохранить списки фильтра</button>';
+  }
+  EXT.flsave = function (b) {
+    var er = $('#fl-err'), out = {}, bad = false; er.textContent = '';
+    FGR.forEach(function (g) {
+      var ls = ($('#fl-' + g[0]).value || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (g[0] === 'price') ls = ls.map(function (x) { var r = textToRange(x); if (r === null) bad = true; return r; });
+      out[g[0]] = ls;
+    });
+    if (bad) { er.textContent = 'Цена: формат «до 150000», «150000-350000» или «от 700000».'; return; }
+    lock(b); call('adm_filtSave', out).then(function (r) { unlock(b); A.shop.filters = r.filters; A.shop.colors = r.filters.colors; toast('✅ Списки фильтра сохранены'); }).catch(function (x) { unlock(b); er.textContent = msg(x); });
+  };
+  /* --- тексты --- */
+  function faqParse(t) {
+    return String(t || '').split(/\n\s*\n/).map(function (b) { var l = b.trim().split('\n'); if (!l[0]) return null; return { q: l[0].replace(/^[❓\s]+/, ''), a: l.slice(1).join('\n').trim() }; }).filter(Boolean);
+  }
+  function faqText(arr) { return arr.filter(function (x) { return x.q.trim(); }).map(function (x) { return '❓ ' + x.q.trim() + '\n' + x.a.trim(); }).join('\n\n'); }
+  function faqSync() { if (!A.tx) return; root.querySelectorAll('[data-fq]').forEach(function (e) { A.tx.faqArr[+e.getAttribute('data-fq')].q = e.value; }); root.querySelectorAll('[data-fa]').forEach(function (e) { A.tx.faqArr[+e.getAttribute('data-fa')].a = e.value; }); }
+  function faqDraw() {
+    var el = $('#tx-faq'); if (!el) return;
+    el.innerHTML = A.tx.faqArr.map(function (x, i) { return '<div class="box"><input data-fq="' + i + '" maxlength="140" placeholder="Вопрос" value="' + esc(x.q) + '"><textarea data-fa="' + i + '" placeholder="Ответ">' + esc(x.a) + '</textarea><button class="chip" data-a="faqdel" data-i="' + i + '">🗑 Удалить вопрос</button></div>'; }).join('') || '<p class="muted">Вопросов пока нет.</p>';
+  }
+  function drawTexts() {
+    $('.adm-main').innerHTML = '<h2>📝 Тексты витрины и памятки</h2><div id="tx-body"><p class="muted">⏳ Загружаю…</p></div>';
+    call('adm_texts').then(function (r) {
+      A.tx = { faqArr: faqParse(r.faq) }; var el = $('#tx-body'); if (!el) return;
+      el.innerHTML = '<h3>❓ Частые вопросы (FAQ)</h3><div id="tx-faq"></div><button class="chip" data-a="faqadd">➕ Добавить вопрос</button>' +
+        '<h3>🚚 Доставка и оплата</h3><textarea id="tx-del" style="min-height:160px">' + esc(r.delivery) + '</textarea>' +
+        '<h3>💡 Памятка по уходу за мебелью</h3><textarea id="tx-care" style="min-height:160px">' + esc(r.care) + '</textarea>' +
+        '<h3>⚙️ Показ на витрине</h3><label class="chk"><input type="checkbox" id="tx-book"' + (r.booking_on ? ' checked' : '') + '> 📅 Показывать карточку «Забронировать дату в Онлайн-записях» (на главной и в «☰ Ещё»; по умолчанию выключено)</label>' +
+        '<label class="chk"><input type="checkbox" id="tx-morn"' + (r.morning_on ? ' checked' : '') + '> ☀️ Утреннее напоминание в Телеграм о замерах и установках на сегодня</label>' +
+        '<div id="tx-err" class="adm-err"></div><button class="btn pri" data-a="txsave">💾 Сохранить тексты</button>';
+      faqDraw();
+    }).catch(function (x) { var el = $('#tx-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
+  }
+  EXT.faqadd = function () { faqSync(); A.tx.faqArr.push({ q: '', a: '' }); faqDraw(); };
+  EXT.faqdel = function (t) { faqSync(); A.tx.faqArr.splice(+t.getAttribute('data-i'), 1); faqDraw(); };
+  EXT.txsave = function (b) {
+    faqSync(); var er = $('#tx-err'); er.textContent = ''; lock(b);
+    call('adm_textsSave', { faq: faqText(A.tx.faqArr), delivery: $('#tx-del').value, care: $('#tx-care').value, booking_on: $('#tx-book').checked, morning_on: $('#tx-morn').checked }).then(function (r) {
+      unlock(b); if (S.shop && S.shop.settings) { S.shop.settings.faq = r.faq; S.shop.settings.delivery = r.delivery; S.shop.settings.care = r.care; S.shop.settings.booking_on = !!r.booking_on; } toast('✅ Тексты сохранены');
+    }).catch(function (x) { unlock(b); er.textContent = msg(x); });
+  };
+  /* --- сделки и бухгалтерия --- */
+  var DST = [['maybe', '🤔 Возможный заказ'], ['pre', '📝 Предзаказ (Замер/Проект)'], ['work', '🛠️ В работе (Аванс внесён)'], ['sold', '✅ Продано (Оплачено)']];
+  var DSN = {}; DST.forEach(function (x) { DSN[x[0]] = x[1]; });
+  function mny(n) { return H.money(n) + ' ₸'; }
+  function drawDeals() {
+    $('.adm-main').innerHTML = '<h2>💰 Сделки и Бухгалтерия</h2><div id="dl-body"><p class="muted">⏳ Загружаю…</p></div>';
+    call('adm_deals').then(function (r) { A.dl = r; A.dlPer = A.dlPer || 'month'; A.dlSt = A.dlSt || 'all'; dlBody(); }).catch(function (x) { var el = $('#dl-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
+  }
+  function dlBody() {
+    var r = A.dl, el = $('#dl-body'); if (!r || !el) return; var sm = r.summary[A.dlPer] || r.summary.month;
+    var cnt = { all: r.deals.length }; DST.forEach(function (x) { cnt[x[0]] = r.deals.filter(function (d) { return d.status === x[0]; }).length; });
+    var list = r.deals.filter(function (d) { return A.dlSt === 'all' || d.status === A.dlSt; });
+    el.innerHTML = '<div class="chips">' + Object.keys(r.names).map(function (k) { return '<button class="chip' + (A.dlPer === k ? ' on' : '') + '" data-a="dlper" data-p="' + k + '">' + esc(r.names[k]) + '</button>'; }).join('') + '</div>' +
+      '<div class="box stg"><div><b>' + mny(sm.revenue) + '</b>💵 выручка (продано)</div><div><b>' + mny(sm.advances) + '</b>🛠 авансы в работе</div><div><b>' + mny(sm.due) + '</b>⏳ ожидаемые доплаты</div><div><b>' + mny(sm.expenses) + '</b>➖ общие расходы</div></div>' +
+      '<div class="box"><b>Чистая прибыль: ' + mny(sm.profit) + '</b><br><span class="muted">Выручка − себестоимость проданного (' + mny(sm.soldCost) + ') − общие расходы. Продано сделок: ' + sm.sold + '.</span></div>' +
+      '<div class="adm-row"><button class="btn pri" data-a="dlnew">➕ Сделка</button><button class="btn" data-a="dlexp">➖ Расход студии</button><button class="btn" data-a="dlinbox">📥 Заявки → в сделки</button></div>' +
+      '<div class="chips">' + [['all', 'Все']].concat(DST).map(function (x) { return '<button class="chip' + (A.dlSt === x[0] ? ' on' : '') + '" data-a="dlst" data-p="' + x[0] + '">' + esc(x[1]) + ' · ' + cnt[x[0]] + '</button>'; }).join('') + '</div>' +
+      (list.length ? list.map(dealCard).join('') : '<p class="muted">В этом разделе сделок пока нет.</p>') +
+      '<h3>➖ Расходы студии</h3>' + (r.expenses.length ? r.expenses.slice(0, 40).map(function (x) { return '<div class="box adm-st"><span class="adm-sn">' + esc(String(x.created).slice(0, 10)) + ' · ' + esc(x.item) + '</span><b>' + mny(x.total) + '</b> <button class="chip" data-a="dldel" data-id="' + esc(x.id) + '" aria-label="Удалить расход">🗑</button></div>'; }).join('') : '<p class="muted">Расходов пока нет.</p>');
+  }
+  function dealCard(d) {
+    var due = Math.max(0, d.total - d.paid);
+    return '<div class="box deal"><b>' + esc(d.client || ('+' + d.phone)) + '</b>' + (d.phone ? ' · <span class="muted">+' + esc(d.phone) + '</span>' : '') + '<div>' + esc(d.item || '—') + '</div>' +
+      '<div class="muted">Сумма: <b>' + mny(d.total) + '</b> · аванс: ' + mny(d.paid) + ' · остаток: <b>' + mny(due) + '</b>' + (d.cost ? ' · расход: ' + mny(d.cost) : '') + '</div>' +
+      (d.measure || d.install ? '<div class="muted">' + (d.measure ? '📐 замер: ' + esc(d.measure) : '') + (d.measure && d.install ? ' · ' : '') + (d.install ? '🛠 установка: ' + esc(d.install) : '') + '</div>' : '') +
+      '<div class="chips wrap">' + DST.map(function (x) { return '<button class="chip' + (d.status === x[0] ? ' on' : '') + '" data-a="dlstat" data-id="' + esc(d.id) + '" data-p="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="adm-row"><button class="chip" data-a="dledit" data-id="' + esc(d.id) + '">✏️ Изменить</button><button class="chip" data-a="dlwa" data-id="' + esc(d.id) + '">📲 Отправить расчёт в WhatsApp</button><button class="chip" data-a="dldel" data-id="' + esc(d.id) + '">🗑</button></div></div>';
+  }
+  function dealById(id) { return (A.dl.deals || []).filter(function (d) { return d.id === id; })[0]; }
+  EXT.dlper = function (t) { A.dlPer = t.getAttribute('data-p'); dlBody(); };
+  EXT.dlst = function (t) { A.dlSt = t.getAttribute('data-p'); dlBody(); };
+  function dlPayload(d, over) { return Object.assign({ id: d.id, kind: 'deal', status: d.status, client: d.client, phone: d.phone, item: d.item, total: d.total, paid: d.paid, cost: d.cost, measure: d.measure, install: d.install, note: d.note, src: d.src }, over || {}); }
+  function dlStore(r) { var i = -1; A.dl.deals.forEach(function (x, k) { if (x.id === r.deal.id) i = k; }); if (i >= 0) A.dl.deals[i] = r.deal; else A.dl.deals.unshift(r.deal); A.dl.summary = r.summary; }
+  EXT.dlstat = function (t) {
+    var d = dealById(t.getAttribute('data-id')), st = t.getAttribute('data-p'); if (!d || d.status === st) return;
+    if (st === 'sold' && d.total > d.paid && !confirm('Сделка закрывается как «Оплачено», но остаток ' + mny(d.total - d.paid) + ' ещё не внесён. Продолжить? (Выручка засчитается по полной сумме.)')) return;
+    call('adm_dealSave', dlPayload(d, { status: st, paid: st === 'sold' && d.paid < d.total ? d.total : d.paid })).then(function (r) { dlStore(r); dlBody(); toast('Статус: ' + DSN[st]); }).catch(function (x) { toast(msg(x)); });
+  };
+  function dealForm(d) {
+    d = d || { status: 'maybe', client: '', phone: '', item: '', total: 0, paid: 0, cost: 0, measure: '', install: '', note: '' };
+    modal('<h2>' + (d.id ? '✏️ Сделка ' + esc(d.id) : '➕ Новая сделка') + '</h2><label>Статус воронки</label><select id="dl-st">' + DST.map(function (x) { return '<option value="' + x[0] + '"' + (d.status === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+      '<label>Клиент</label><input id="dl-client" maxlength="60" value="' + esc(d.client) + '"><label>Телефон</label><input id="dl-phone" type="tel" placeholder="+7 777 123 45 67" value="' + esc(d.phone ? '+' + d.phone : '') + '">' +
+      '<label>Изделие / описание</label><textarea id="dl-item" maxlength="200">' + esc(d.item) + '</textarea>' +
+      '<div class="adm-two"><div><label>Общая сумма, ₸</label><input id="dl-total" type="number" inputmode="numeric" min="0" value="' + (d.total || '') + '"></div><div><label>Внесено аванса, ₸</label><input id="dl-paid" type="number" inputmode="numeric" min="0" value="' + (d.paid || '') + '"></div></div>' +
+      '<div class="box"><b>Остаток к доплате: <span id="dl-due">' + mny(Math.max(0, d.total - d.paid)) + '</span></b></div>' +
+      '<label>Себестоимость / расходы по заказу, ₸</label><input id="dl-cost" type="number" inputmode="numeric" min="0" value="' + (d.cost || '') + '">' +
+      '<div class="adm-two"><div><label>Дата и время замера</label><input id="dl-measure" type="datetime-local" value="' + esc(String(d.measure || '').replace(' ', 'T')) + '"></div><div><label>Дата установки</label><input id="dl-install" type="date" value="' + esc(d.install || '') + '"></div></div>' +
+      '<label>Заметка</label><textarea id="dl-note" maxlength="400">' + esc(d.note || '') + '</textarea>' +
+      '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="dlsave" data-id="' + esc(d.id || '') + '">💾 Сохранить</button><button class="btn" data-a="mclose">Закрыть</button>');
+  }
+  EXT.dlnew = function () { dealForm(null); };
+  EXT.dledit = function (t) { var d = dealById(t.getAttribute('data-id')); if (d) dealForm(d); };
+  EXT.dlsave = function (b) {
+    var id = b.getAttribute('data-id'), old = id ? dealById(id) : null, er = $('#ed-err'); er.textContent = ''; lock(b);
+    call('adm_dealSave', { id: id || undefined, kind: 'deal', status: $('#dl-st').value, client: $('#dl-client').value, phone: $('#dl-phone').value, item: $('#dl-item').value, total: $('#dl-total').value, paid: $('#dl-paid').value, cost: $('#dl-cost').value, measure: $('#dl-measure').value, install: $('#dl-install').value, note: $('#dl-note').value, src: old ? old.src : '' })
+      .then(function (r) { dlStore(r); closeModal(); dlBody(); toast('✅ Сделка сохранена'); }).catch(function (x) { unlock(b); er.textContent = msg(x); });
+  };
+  EXT.dldel = function (t) {
+    var id = t.getAttribute('data-id'); if (!confirm('Удалить запись ' + id + '? Это нельзя отменить.')) return;
+    call('adm_dealDel', { id: id }).then(function (r) { A.dl.deals = A.dl.deals.filter(function (x) { return x.id !== id; }); A.dl.expenses = A.dl.expenses.filter(function (x) { return x.id !== id; }); A.dl.summary = r.summary; dlBody(); toast('Удалено'); }).catch(function (x) { toast(msg(x)); });
+  };
+  EXT.dlexp = function () {
+    modal('<h2>➖ Расход студии</h2><p class="muted">Общие траты: аренда, реклама, образцы, бензин и т. п.</p><div class="chips wrap">' + ['Аренда', 'Реклама', 'Образцы', 'Бензин'].map(function (x) { return '<button class="chip" data-a="dlexpq" data-p="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
+      '<label>На что потрачено</label><input id="ex-t" maxlength="80"><label>Сумма, ₸</label><input id="ex-n" type="number" inputmode="numeric" min="1"><div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="dlexpsave">💾 Записать расход</button><button class="btn" data-a="mclose">Закрыть</button>');
+  };
+  EXT.dlexpq = function (t) { $('#ex-t').value = t.getAttribute('data-p'); };
+  EXT.dlexpsave = function (b) {
+    var er = $('#ed-err'); er.textContent = ''; lock(b);
+    call('adm_dealSave', { kind: 'expense', item: $('#ex-t').value, total: $('#ex-n').value }).then(function (r) { A.dl.expenses.unshift(r.deal); A.dl.summary = r.summary; closeModal(); dlBody(); toast('✅ Расход записан'); }).catch(function (x) { unlock(b); er.textContent = msg(x); });
+  };
+  EXT.dlinbox = function () {
+    modal('<h2>📥 Заявки → в сделки</h2><div id="ib-body"><p class="muted">⏳ Загружаю…</p></div><button class="btn" data-a="mclose">Закрыть</button>');
+    call('adm_inbox').then(function (r) {
+      var el = $('#ib-body'); if (!el) return; A.ib = r.items;
+      el.innerHTML = r.items.length ? r.items.map(function (x, i) { return '<div class="box"><b>' + (x.kind === 'o' ? '🧾 Заказ ' : '📐 Расчёт ') + esc(x.id) + '</b> · ' + esc(x.client) + (x.phone ? ' · +' + esc(x.phone) : '') + '<div class="muted">' + esc(x.item || '') + '</div><button class="chip" data-a="dlinadd" data-i="' + i + '">➕ В сделки</button></div>'; }).join('') : '<p class="muted">Новых заявок, которых ещё нет в сделках, нет.</p>';
+    }).catch(function (x) { var el = $('#ib-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
+  };
+  EXT.dlinadd = function (t) {
+    var x = A.ib[+t.getAttribute('data-i')]; lock(t);
+    call('adm_inboxAdd', { kind: x.kind, id: x.id }).then(function () { t.textContent = '✅ Добавлено'; return call('adm_deals').then(function (r) { A.dl = r; dlBody(); }); }).catch(function (e) { unlock(t); toast(msg(e)); });
+  };
+  EXT.dlwa = function (t) {
+    var d = dealById(t.getAttribute('data-id')); if (!d) return; var due = Math.max(0, d.total - d.paid);
+    var txt = '🪑 *DOMUS • Мебельная студия*\n📋 Расчёт по заказу' + (d.client ? ' — ' + d.client : '') + '\n\n' + (d.item ? '🔹 Изделие: ' + d.item + '\n' : '') + '💰 Общая сумма: *' + mny(d.total) + '*\n✅ Внесён аванс: ' + mny(d.paid) + '\n📌 Остаток к доплате: *' + mny(due) + '*' +
+      (d.measure ? '\n📐 Замер: ' + d.measure : '') + (d.install ? '\n🛠 Установка: ' + d.install : '') + '\n\nСпасибо, что выбрали DOMUS! Если есть вопросы — просто ответьте на это сообщение.';
+    window.open('https://wa.me/' + (d.phone || '') + '?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+  };
+  EXT.asreset2 = function (t) {
+    if (!confirm('Сбросить тестовые визиты в 0? Цифры статистики станут нулевыми, история в таблице сохранится.')) return; lock(t);
+    call('adm_statsReset').then(function () { toast('🧪 Тестовые визиты сброшены в 0'); drawAStats(); }).catch(function (x) { unlock(t); toast(msg(x)); });
+  };
+  /* --- теги изделия в карточке товара (4 мебельных параметра) --- */
+  var TGR = [['facade', '🪵 Материал фасадов'], ['hardware', '🔩 Фурнитура'], ['style', '🏠 Стиль интерьера'], ['shape', '📐 Конструкция / форма']];
+  function tagsHTML() { return TGR.map(function (g) { return (((A.shop.filters || {})[g[0]] || []).length ? '<label>' + g[1] + '</label><div class="chips wrap" id="ed-tg-' + g[0] + '"></div>' : ''); }).join(''); }
+  function tagsDraw() {
+    var e = A.ed; TGR.forEach(function (g) { var el = $('#ed-tg-' + g[0]); if (!el) return; var all = ((A.shop.filters || {})[g[0]] || []).slice(); (e[g[0]] || []).forEach(function (c) { if (all.indexOf(c) < 0) all.push(c); });
+      el.innerHTML = all.map(function (c) { return '<button class="chip' + (e[g[0]].indexOf(c) >= 0 ? ' on' : '') + '" data-a="tg" data-g="' + g[0] + '" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join(''); });
+  }
+  EXT.tg = function (t) { var g = t.getAttribute('data-g'), c = t.getAttribute('data-c'), l = A.ed[g], i = l.indexOf(c); if (i >= 0) l.splice(i, 1); else l.push(c); tagsDraw(); };
+  /* --- игра: шансы на 100 игр, попытки --- */
+  var ODDP = [['1,3,5', '1 / 3 / 5'], ['3,6,9', '3 / 6 / 9']];
+  EXT.agpre = function (t) { var v = t.getAttribute('data-p').split(','); $('#ag-j').value = v[0]; $('#ag-m').value = v[1]; $('#ag-l').value = v[2]; agOddSum(); };
+  function agOddSum() { var s = (+$('#ag-j').value || 0) + (+$('#ag-m').value || 0) + (+$('#ag-l').value || 0), el = $('#ag-sum'); if (el) el.textContent = 'Всего призов на 100 игр: ' + s + (s > 100 ? ' — не больше 100!' : '') + '. Без приза: ' + Math.max(0, 100 - s) + '.'; }
+  EXT.afilters = function () { setDrawer(false); A.view = 'afilters'; draw(); };
+  EXT.atexts = function () { setDrawer(false); A.view = 'atexts'; draw(); };
+  EXT.adeals = function () { setDrawer(false); A.view = 'adeals'; draw(); };
 
   window.DOMUSADM = { open: open };
 })();

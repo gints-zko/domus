@@ -1,16 +1,16 @@
-/* DOMUS • Мебельная студия — витрина-конструктор v1.0.0.
+/* DOMUS • Мебельная студия — витрина-конструктор v1.0.1.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v1.0.0';
-  var CFG = { gateway: '', booking: '', wa: '', apk: '' };
+  var VER = 'v1.0.1';
+  var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
     { icon: '✂️', title: 'ЗКО Онлайн-записи', text: 'Запись к мастерам и специалистам', url: 'https://gints-zko.github.io/zko/' },
     { icon: '🎈', title: 'Миллион шаров • Уральск', text: 'Шары, арки и фотозоны', url: 'https://gints-zko.github.io/shar/' }
   ];
   var S = {
-    shop: null, tab: 'home', sub: '', cat: '', sub2: '', view: 'grid', hdr: false, q: '', color: '', budget: 'all', favs: [], cart: {}, addons: {}, singles: {}, err: '', rev: null, revErr: '', gal: null, galErr: '',
+    shop: null, tab: 'home', sub: '', cat: '', sub2: '', view: 'grid', hdr: false, q: '', color: '', budget: 'all', fl: { price: '', colors: [], facade: [], hardware: [], style: [], shape: [] }, favs: [], cart: {}, addons: {}, singles: {}, err: '', rev: null, revErr: '', gal: null, galErr: '',
     form: { kind: 'pickup', gift: {} }, done: null, hl: '', promo: null, promoText: '', prize: null, game: { state: null, busy: 0, err: '' }, deep: ''
   };
   var PH = {}, PHP = {}, QUEUE = [], BUSY = 0, DEFERRED = null, TQ = [], TT = null, SEEN = {};
@@ -41,7 +41,7 @@
     bad_master: 'Неверный пароль.', promo_bad: 'Такого промокода нет или он уже не действует.', promo_empty: 'Введите промокод.', bad_gift_name: 'Укажите имя получателя подарка.', bad_gift_phone: 'Телефон получателя указан неверно.'
   };
   Object.assign(ERR, {
-    bad_type: 'Укажите тип мебели.', adm_bad: 'Пароль не подошёл.', adm_locked: 'Вход временно заблокирован.', adm_auth: 'Сессия закончилась — войдите снова.', adm_nopw: 'Пароль хозяйки ещё не записан в шлюз (пульт автора → «ОБНОВИТЬ ОБЛАЧНЫЙ ШЛЮЗ»).',
+    bad_type: 'Укажите тип мебели.', bad_status: 'Неизвестный статус сделки.', bad_amount: 'Проверьте суммы: аванс не больше общей суммы, расход больше нуля.', no_deal: 'Сделка не найдена — обновите список.', bad_odds: 'Шансы: три числа от 0 до 100, сумма не больше 100.', bad_tries: 'Попыток — от 1 до 9.', bad_price_range: 'Цена: «от-до», например 150000-350000.', adm_bad: 'Пароль не подошёл.', adm_locked: 'Вход временно заблокирован.', adm_auth: 'Сессия закончилась — войдите снова.', adm_nopw: 'Пароль хозяйки ещё не записан в шлюз (пульт автора → «ОБНОВИТЬ ОБЛАЧНЫЙ ШЛЮЗ»).',
     not_empty: 'В плитке есть вложенные плитки или наборы — сначала перенесите или удалите их.', too_deep: 'Слишком много этажей.', too_short: 'Слишком коротко — минимум 2 знака.', no_stock: 'Позиция не найдена.', no_cat: 'Плитка не найдена.', no_product: 'Набор не найден.',
     no_photo_chat: 'Бот ещё не знает, куда слать фото: откройте бота и отправьте /start.', photo_tg: 'Телеграм не принял фото.', bad_qty: 'Введите число.',
     game_off: 'Игра сейчас выключена.', game_over: 'На сегодня попытки закончились — приходите завтра!', bad_cell: 'Эта карточка уже открыта.', bad_dev: 'Не удалось определить устройство. Обновите страницу.',
@@ -98,7 +98,7 @@
   /* ---------- данные ---------- */
   function setting(k) { return (S.shop && S.shop.settings && S.shop.settings[k]) || ''; }
   function waNum() { return normPhone(setting('whatsapp')) || CFG.wa; }
-  function bookUrl() { return setting('booking_url') || CFG.booking || ''; }
+  function bookUrl() { return S.shop && S.shop.settings && S.shop.settings.booking_on === true ? (setting('booking_url') || CFG.booking || '') : ''; }
   function prod(id) { return ((S.shop && S.shop.products) || []).filter(function (p) { return p.id === id; })[0]; }
   function catOf(p) { return ((S.shop && S.shop.categories) || []).filter(function (c) { return c.id === p.category; })[0]; }
   function cartCount() { var n = 0, k; for (k in S.cart) n += S.cart[k]; for (k in S.singles) n += S.singles[k]; return n; }
@@ -120,7 +120,41 @@
   function topCats() { return cats().filter(function (c) { return !c.parent; }); }
   function descIds(id, d) { var out = [id]; if ((d || 0) < 8) subsOf(id).forEach(function (c) { out = out.concat(descIds(c.id, (d || 0) + 1)); }); return out; }
   function countIn(id) { var ids = descIds(id); return ((S.shop && S.shop.products) || []).filter(function (p) { return ids.indexOf(p.category) >= 0; }).length; }
-  function filt(list) { return list.filter(function (p) { if (S.color && p.colors.map(function (c) { return c.toLowerCase(); }).indexOf(S.color) < 0) return false; return budgetOk(p); }); }
+  /* ---------- v1.0.1: выдвижной фильтр (6 мебельных параметров) ---------- */
+  var FGROUPS = [['price', '💰 Цена'], ['colors', '🎨 Цвет / оттенок'], ['facade', '🪵 Материал фасадов'], ['hardware', '🔩 Фурнитура'], ['style', '🏠 Стиль интерьера'], ['shape', '📐 Конструкция / форма']];
+  function fdata() { return (S.shop && S.shop.filters) || {}; }
+  function priceLabel(r) { return r.min && r.max ? money(r.min) + ' – ' + money(r.max) + ' ₸' : r.max ? 'До ' + money(r.max) + ' ₸' : 'От ' + money(r.min) + ' ₸'; }
+  function nFilt(f) { f = f || S.fl; var n = f.price !== '' ? 1 : 0; ['colors', 'facade', 'hardware', 'style', 'shape'].forEach(function (g) { n += (f[g] || []).length; }); return n; }
+  function hasAny(have, want) { var h = (have || []).map(function (x) { return String(x).toLowerCase(); }); return want.some(function (w) { return h.indexOf(String(w).toLowerCase()) >= 0; }); }
+  function filt(list) {
+    var f = S.fl, pr = f.price !== '' ? (fdata().price || [])[+f.price] : null;
+    return list.filter(function (p) {
+      if (pr && !(p.price > 0 && p.price >= pr.min && (!pr.max || p.price < pr.max))) return false;
+      if (f.colors.length && !hasAny(p.colors, f.colors)) return false;
+      var ok = true; ['facade', 'hardware', 'style', 'shape'].forEach(function (g) { if (f[g].length && !hasAny(p[g], f[g])) ok = false; });
+      return ok;
+    });
+  }
+  function fbtnHTML() { var n = nFilt(); return '<button class="fbtn' + (n ? ' on' : '') + '" data-act="filter" aria-label="Фильтр">🎛 Фильтр' + (n ? '<b class="fbad">' + n + '</b>' : '') + '</button>'; }
+  var FT = null;
+  function openFilter() {
+    if (document.querySelector('.fdr')) return;
+    FT = JSON.parse(JSON.stringify(S.fl));
+    var el = document.createElement('div'); el.className = 'fdr'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = '<div class="fdim" data-act="fclose"></div><div class="fpanel"><div class="fhead"><b>🎛 Фильтр</b><button class="x" data-act="fclose" aria-label="Закрыть">✕</button></div><div class="fbody" id="fbody"></div><div class="ffoot"><button class="btn" data-act="freset">Сбросить</button><button class="btn pri" data-act="fapply">Применить</button></div></div>';
+    document.body.appendChild(el); drawFilter(); requestAnimationFrame(function () { el.classList.add('on'); });
+  }
+  function drawFilter() {
+    var b = $('#fbody'); if (!b) return; var d = fdata(), h = '';
+    FGROUPS.forEach(function (g) {
+      var key = g[0], list = key === 'price' ? (d.price || []) : (d[key] || []); if (!list.length) return;
+      h += '<div class="fgrp"><h3>' + g[1] + '</h3><div class="chips wrap">' + list.map(function (x, i) {
+        var on = key === 'price' ? FT.price === String(i) : FT[key].indexOf(x) >= 0;
+        return '<button class="chip' + (on ? ' on' : '') + '" data-act="fchip" data-g="' + key + '" data-id="' + (key === 'price' ? i : esc(x)) + '">' + esc(key === 'price' ? priceLabel(x) : x) + '</button>'; }).join('') + '</div></div>';
+    });
+    b.innerHTML = h || '<p class="muted">Параметры фильтра пока не заданы — студия добавит их в админке.</p>';
+  }
+  function closeFilter() { var e = document.querySelector('.fdr'); if (e) { e.classList.remove('on'); setTimeout(function () { e.remove(); }, 200); } }
   function searchList() {
     var q = S.q.trim().toLowerCase(), d = q.replace(/[\s₸тг.]/g, ''), num = /^\d{3,7}$/.test(d) ? +d : 0;
     var res = filt(((S.shop && S.shop.products) || []).filter(function (p) {
@@ -210,11 +244,7 @@
   function tileHTML(c, act) {
     return '<button class="tile" data-act="' + act + '" data-id="' + esc(c.id) + '"><span class="tp"' + (c.cover ? ' data-fid="' + esc(c.cover) + '"' : '') + '>' + (c.cover ? '' : '<b>' + esc(c.emoji) + '</b>') + '</span><span class="tn"><i>' + esc(c.title) + '</i><em>' + countIn(c.id) + '</em></span></button>';
   }
-  function chipsHTML() {
-    var sh = S.shop, h = '<div class="chips">' + [['all', 'Все'], ['lt5', 'До 5 000 ₸'], ['mid', '5 000 – 10 000 ₸'], ['gt', 'От 10 000 ₸']].map(function (b) { return '<button class="chip bud' + (S.budget === b[0] ? ' on' : '') + '" data-act="budget" data-id="' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>';
-    if (sh.colors && sh.colors.length) h += '<div class="chips">' + sh.colors.map(function (c) { return '<button class="chip' + (S.color === c ? ' on' : '') + '" data-act="color" data-id="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
-    return h;
-  }
+  function chipsHTML() { return '<div class="frow">' + fbtnHTML() + (nFilt() ? '<button class="chip" data-act="freset2">✕ Сбросить фильтр</button>' : '') + '</div>'; }
   function resultsHTML() { var l = searchList(); return '<h2>🔎 Найдено: ' + l.length + '</h2>' + (l.length ? viewSwitch(true) : '') + gridHTML(l); }
   function floorBar(cur) {
     return '<div class="fbar"><button class="btn back" data-act="back">← Назад</button><h2>' + esc(cur.emoji + ' ' + cur.title) + '</h2></div>';
@@ -254,8 +284,7 @@
     h += (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '');
     h += '<button class="btn pri calcmain" data-act="calc" data-id="">📐 Рассчитать стоимость по моему фото / эскизу</button>';
     h += topHTML();
-    h += '<div class="search"><input id="q" type="search" placeholder="🔍 Поиск: название, состав, цена" value="' + esc(S.q) + '" autocomplete="off"><button class="clr' + (S.q ? '' : ' hid') + '" id="qclr" data-act="clearq">✕ Очистить</button></div>';
-    h += chipsHTML();
+    h += '<div class="search srow">' + fbtnHTML() + '<div class="sbox"><input id="q" type="search" placeholder="🔍 Поиск: название, состав, цена" value="' + esc(S.q) + '" autocomplete="off"><button class="clr' + (S.q ? '' : ' hid') + '" id="qclr" data-act="clearq" aria-label="Очистить поиск">✕</button></div></div>';
     h += '<div id="tilesbox" class="' + (S.q.trim() ? 'hid' : '') + '"><div class="tiles">' + topCats().map(function (c) { return tileHTML(c, 'cat'); }).join('') + '</div></div><div id="sres">' + (S.q.trim() ? resultsHTML() : '') + '</div>';
     return h;
   }
@@ -304,10 +333,16 @@
   /* ----- вкладка «Ещё» ----- */
   var MORE = [['gallery', '📸', 'Наши проекты', 'Расчёт по фото / эскизу'], ['delivery', '🚚', 'Доставка и оплата', ''], ['reviews', '💬', 'Отзывы покупателей', ''], ['faq', '❓', 'Частые вопросы', 'FAQ'], ['care', '💡', 'Памятка по уходу за мебелью', ''], ['game', '🎁', 'Счастливые карточки', '3 попытки в день'], ['projects', '🌐', 'Другие проекты ГИНЦ ЗКО', ''], ['install', '📲', 'Установить приложение', ''], ['stats', '📊', 'Статистика магазина', 'посещаемость и заказы'], ['whatsnew', '✨', 'Что нового (' + VER + ')', '']];
   function backBtn() { return '<button class="btn back" data-act="more">← Назад в «Ещё»</button>'; }
+  function shareApp() {
+    var u = location.href.split('#')[0].split('?')[0].replace(/index\.html$/, ''), data = { title: 'DOMUS • Мебельная студия', text: 'Мебель на заказ в Уральске — каталог и расчёт по фото', url: u };
+    if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+    var done = function () { alert('Ссылка скопирована: ' + u + '\nОтправьте её друзьям в мессенджере.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { prompt('Скопируйте ссылку и отправьте друзьям:', u); }); else prompt('Скопируйте ссылку и отправьте друзьям:', u);
+  }
   function viewMore() {
     var bu = bookUrl();
     return '<h2>☰ Ещё</h2><div class="verbar">Версия приложения: <b>' + VER + '</b></div><div class="more"><button class="mi" data-act="refreshapp"><b>🔄</b><span>Обновить приложение и каталог<small>свежие файлы и данные</small></span><i>›</i></button>' + MORE.filter(function (m) { return m[0] !== 'game' || gameOn(); }).map(function (m) { return '<button class="mi" data-act="sub" data-id="' + m[0] + '"><b>' + m[1] + '</b><span>' + m[2] + (m[3] ? '<small>' + m[3] + '</small>' : '') + '</span><i>›</i></button>'; }).join('') +
-      '<button class="mi" data-act="privacy"><b>🛡️</b><span>Политика конфиденциальности</span><i>›</i></button>' + (bu ? '<a class="mi" href="' + esc(bu) + '" target="_blank" rel="noopener"><b>📅</b><span>Забронировать дату в Онлайн-записях<small>профиль в «ЗКО Онлайн-записи» · VIP Premium</small></span><i>↗</i></a>' : '') +
+      '<button class="mi" data-act="share"><b>📤</b><span>Поделиться приложением DOMUS<small>отправить ссылку друзьям</small></span><i>›</i></button><button class="mi" data-act="privacy"><b>🛡️</b><span>Политика конфиденциальности</span><i>›</i></button>' + (bu ? '<a class="mi" href="' + esc(bu) + '" target="_blank" rel="noopener"><b>📅</b><span>Забронировать дату в Онлайн-записях<small>профиль в «ЗКО Онлайн-записи» · VIP Premium</small></span><i>↗</i></a>' : '') +
       (setting('instagram') ? '<a class="mi" href="' + esc(setting('instagram')) + '" target="_blank" rel="noopener"><b>📷</b><span>Мы в Instagram</span><i>↗</i></a>' : '') + '</div>';
   }
   function viewGallery() {
@@ -351,7 +386,9 @@
     }
     return viewMore();
   }
-  var NEWS = ['🪑 Новая витрина «DOMUS • Мебельная студия»: кухни, шкафы-купе, гардеробные, прихожие, детские, спальни и гостиные.',
+  var NEWS = ['🎛 Выдвижной фильтр: цена, цвет, материал фасадов, фурнитура, стиль, конструкция; чистая строка поиска с крестиком.',
+    '📤 В «☰ Ещё» — кнопка «Поделиться приложением DOMUS».',
+    '🪑 Новая витрина «DOMUS • Мебельная студия»: кухни, шкафы-купе, гардеробные, прихожие, детские, спальни и гостиные.',
     '📐 «Рассчитать стоимость по моему фото / эскизу»: пришлите фото или эскиз — мы посчитаем и согласуем замер.',
     '🌿☀️🌙 Три темы оформления: изумрудная, светлая чертёжная и тёмная ночная; логотип меняется сам, выбор запоминается.',
     '📏 В карточках — габариты, материалы и срок изготовления, цена «от … ₸».',
@@ -434,7 +471,7 @@
     });
   }
 
-  /* ===== v1.0.0: режимы витрины, описание и состав, ссылка на набор, приз, игра, открытая статистика ===== */
+  /* ===== v1.0.1: режимы витрины, описание и состав, ссылка на набор, приз, игра, открытая статистика ===== */
   function vm() { return S.view === 'list' ? 'list' : S.view === 'big' ? 'big' : 'grid'; }
   function viewSwitch(noReels) {
     var m = [['grid', '▦', 'Сетка'], ['list', '☰', 'Список'], ['big', '▭', 'Крупно']]; if (!noReels) m.push(['reels', '🎞', 'Лента']);
@@ -522,7 +559,7 @@
     try { u = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(u); for (i = 0; i < 16; i++) a += cs.charAt(u[i] % 36); } catch (e) { a = ''; for (i = 0; i < 16; i++) a += cs.charAt(Math.floor(Math.random() * 36)); }
     d = 'dev_' + a; ls('dev', d); return d;
   }
-  function isAdminDev() { return ls('is_admin_device') === 1; }
+  function isAdminDev() { return ls('is_admin_device') === 1 || ls('team') === 1; }   // «Команда DOMUS»: постоянная метка устройства
   /* ----- открытая статистика (без пароля) ----- */
   function viewStats() {
     var st = S.st || (S.st = { per: 'today', data: null, err: '' }), h = '<h2>📊 Статистика магазина</h2>';
@@ -666,7 +703,7 @@
     if (f.wish) t += '\n💬 ' + f.wish;
     return t;
   }
-  /* ---------- v1.0.0: согласие на обработку персональных данных и Политика ---------- */
+  /* ---------- v1.0.1: согласие на обработку персональных данных и Политика ---------- */
   var CONS = { order: false, calc: false, game: false, review: false };   // только в памяти: при каждом открытии галочка СТРОГО пустая
   function consBox(k) {
     return '<label class="chk cons"><input type="checkbox" data-cons="' + k + '"' + (CONS[k] ? ' checked' : '') + '><span>Я согласен на обработку персональных данных согласно <a href="#" data-act="privacy">Политике конфиденциальности</a></span></label><div class="cons-hint" id="cons-' + k + '"></div>';
@@ -877,9 +914,14 @@
       case 'hdr': S.hdr = !S.hdr; ls('hdr', S.hdr ? 1 : 0); return render();
       case 'clearq': S.q = ''; return render();
       case 'comp': var sl = t.closest('.slide'); if (sl) sl.classList.toggle('open'); return;
-      case 'color': S.color = S.color === id ? '' : id; return render();
-      case 'budget': S.budget = id; return render();
-      case 'top': var tp = prod(id), tc = tp && catOf(tp); S.q = ''; S.color = ''; S.budget = 'all'; S.hl = id; seen(id);
+      case 'filter': return openFilter();
+      case 'fclose': return closeFilter();
+      case 'fchip': var fg = t.getAttribute('data-g'); if (fg === 'price') FT.price = FT.price === String(id) ? '' : String(id); else { var fi = FT[fg].indexOf(id); if (fi >= 0) FT[fg].splice(fi, 1); else FT[fg].push(id); } return drawFilter();
+      case 'freset': FT = { price: '', colors: [], facade: [], hardware: [], style: [], shape: [] }; return drawFilter();
+      case 'freset2': S.fl = { price: '', colors: [], facade: [], hardware: [], style: [], shape: [] }; return render();
+      case 'fapply': S.fl = FT || S.fl; closeFilter(); render(); try { window.scrollTo(0, 0); } catch (e) {} return;
+      case 'share': return shareApp();
+      case 'top': var tp = prod(id), tc = tp && catOf(tp); S.q = ''; S.fl = { price: '', colors: [], facade: [], hardware: [], style: [], shape: [] }; S.hl = id; seen(id);
         if (tc) { var rt = tc, g = 0; while (rt.parent && catById(rt.parent) && g++ < 9) rt = catById(rt.parent); S.cat = rt.id; S.sub2 = rt.id !== tc.id ? tc.id : ''; } else { S.cat = ''; S.q = tp ? tp.title : ''; }
         render(); var sc2 = $('#rscroll'), sl2 = sc2 && sc2.querySelector('[data-slide="' + id + '"]'); if (sl2) sc2.scrollTop = sl2.offsetTop; else { var c = document.querySelector('[data-card="' + id + '"]'); if (c) c.scrollIntoView({ block: 'center' }); }
         setTimeout(function () { S.hl = ''; var cc = document.querySelector('[data-card="' + id + '"]'); if (cc) cc.classList.remove('hl'); }, 2500); return;
@@ -934,7 +976,7 @@
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') chk(); });
     }).catch(function () {});
   }
-  /* ---------- «📐 Рассчитать стоимость по моему фото / эскизу» (v1.0.0) ---------- */
+  /* ---------- «📐 Рассчитать стоимость по моему фото / эскизу» (v1.0.1) ---------- */
   var CALC = { photo: '', busy: false };
   function openCalc(id) {
     if (document.querySelector('.calc-lb')) return;
