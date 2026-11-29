@@ -1,8 +1,8 @@
-/* DOMUS • Мебельная студия — витрина-конструктор v1.0.2.
+/* DOMUS • Мебельная студия — витрина-конструктор v1.0.3.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v1.0.2';
+  var VER = 'v1.0.3';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
@@ -27,7 +27,7 @@
   }
   function localDay() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   var ERR = {
-    stf_auth: 'Сессия сотрудника закончилась. Войдите снова.', stf_bad: 'Пароль не подошёл.', need_nda: 'Сначала подтвердите соглашение о конфиденциальности.', no_access: 'Нет доступа к этому разделу.', job_taken: 'Заказ уже взял другой сотрудник.', no_job: 'Заказ не найден.', need_photo: 'Приложите фото этапа.', bad_role: 'Выберите роль.', pw_short: 'Пароль — от 6 символов.', pw_dup: 'Такой пароль уже у другого сотрудника — придумайте другой.', role_used: 'Сначала переведите сотрудников с этой роли.', no_staff: 'Сотрудник не найден.',
+    stf_auth: 'Сессия сотрудника закончилась. Войдите снова.', stf_off: 'Доступ отключён. Обратитесь к хозяйке студии.', tg_is_admin: 'Этот Telegram ID принадлежит администратору бота.', stage_used: 'В этом этапе есть незавершённые заказы.', dup: 'Такой пункт уже есть.', stf_bad: 'Пароль не подошёл.', need_nda: 'Сначала подтвердите соглашение о конфиденциальности.', no_access: 'Нет доступа к этому разделу.', job_taken: 'Заказ уже взял другой сотрудник.', no_job: 'Заказ не найден.', need_photo: 'Приложите фото этапа.', bad_role: 'Выберите роль.', pw_short: 'Пароль — от 6 символов.', pw_dup: 'Такой пароль уже у другого сотрудника — придумайте другой.', role_used: 'Сначала переведите сотрудников с этой роли.', no_staff: 'Сотрудник не найден.',
     need_consent: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.', consent_required: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.',
     no_gateway: 'Витрина ещё не подключена к таблице: владельцу нужно нажать «ВСЁ В ОДНОМ» в пульте.',
     network: 'Нет связи с интернетом или сервером. Проверьте соединение и попробуйте ещё раз.',
@@ -1045,9 +1045,26 @@
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { document.addEventListener(n, lpStop); });
   document.addEventListener('pointermove', function (e) { if (LP && (Math.abs(e.clientX - LPX) > 12 || Math.abs(e.clientY - LPY) > 12)) lpStop(); });
   document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.verbar')) e.preventDefault(); });
-  window.DOMUS = { S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf };
+  /* ---------- v1.0.3: единое окно подтверждения «Да, подтвердить / Отмена» для всех удалений, сбросов и блокировок ---------- */
+  function ask(text, yes, o) {
+    o = o || {}; var old = document.querySelector('.ask-lb'); if (old) old.remove();
+    var el = document.createElement('div'); el.className = 'ask-lb'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = '<div class="ask-box"><h3>' + esc(o.title || '⚠️ Подтвердите действие') + '</h3><div class="ask-t">' + esc(text) + '</div>' + (o.extra || '') + '<div class="ask-b"><button class="btn danger" data-ask="y">' + esc(o.yes || 'Да, подтвердить') + '</button><button class="btn" data-ask="n">Отмена</button></div></div>';
+    el.addEventListener('click', function (e) { var b = e.target.closest('[data-ask]'); if (e.target === el) return el.remove(); if (!b) return; if (b.getAttribute('data-ask') === 'y') { var f = el; el.remove(); yes(f); } else el.remove(); });
+    document.body.appendChild(el); var nb = el.querySelector('[data-ask=n]'); if (nb) nb.focus();
+  }
+  /* ---------- v1.0.3: звук + баннер сверху + системное уведомление — только для авторизованной команды (посетителям не вызывается) ---------- */
+  var AUDIO = null;
+  function beep() { try { AUDIO = AUDIO || new (window.AudioContext || window.webkitAudioContext)(); var o = AUDIO.createOscillator(), g = AUDIO.createGain(), t = AUDIO.currentTime; o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6); o.connect(g); g.connect(AUDIO.destination); o.start(); o.frequency.setValueAtTime(1175, t + 0.18); o.stop(t + 0.65); } catch (e) {} }
+  function notify(txt, silent) {
+    var b = document.createElement('div'); b.className = 'stf-ban'; b.setAttribute('role', 'alert'); b.innerHTML = '<img src="icons/icon-192.png" alt="DOMUS"><div><b>DOMUS</b><div>' + esc(txt) + '</div></div>'; document.body.appendChild(b); b.onclick = function () { b.remove(); }; setTimeout(function () { b.remove(); }, 7000);
+    if (!silent) beep();
+    try { if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') { if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(function (reg) { reg.showNotification('DOMUS', { body: txt, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'domus-job', silent: !!silent }); }); else new Notification('DOMUS', { body: txt, icon: 'icons/icon-192.png' }); } } catch (e) {}
+  }
+  window.DOMUS = { notify: notify, ask: ask, S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf };
   function boot() {
     upInit(); loadChlog();
+    if (/^#cab\b/.test(location.hash)) setTimeout(function () { openLazy('DOMUSSTAFF', 'staff.js'); }, 400);   // ссылка из Telegram-уведомления
     var th = ls('theme'); setTheme(th === 'light' || th === 'dark' ? th : 'emerald');
     var vv = ls('vmode'); S.view = ['grid', 'list', 'big', 'reels'].indexOf(vv) >= 0 ? vv : 'grid'; S.hdr = ls('hdr') === 1;
     var pz0 = ls('prize'); S.prize = pz0 && pz0.exp > Date.now() ? pz0 : null;

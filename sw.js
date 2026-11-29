@@ -1,6 +1,6 @@
-/* DOMUS v1.0.2 — кэш оболочки; запросы к облачному шлюзу НИКОГДА не кэшируются.
+/* DOMUS v1.0.3 — кэш оболочки; запросы к облачному шлюзу НИКОГДА не кэшируются.
    Новая версия сама докачивает свежие файлы в фоне и ждёт: страница показывает плашку «Доступно обновление». */
-const CACHE = 'domus-v1.0.2';
+const CACHE = 'domus-v1.0.3';
 const SHELL = ['./', './index.html', './style.css', './app.js', './admin.js', './ctor.js', './staff.js', './changelog.json', './config.json', './manifest.json', './favicon.ico', './apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './assets/logo_domus_green.png', './assets/logo_domus_light.png', './assets/logo_domus_dark.png', './assets/logo_domus_green_wide.png', './assets/logo_domus_light_wide.png', './assets/logo_domus_dark_wide.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok ? c.put(u, r) : null).catch(() => null)))));

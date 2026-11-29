@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — кабинет сотрудника v1.0.2.
+/* DOMUS • Мебельная студия — кабинет сотрудника v1.0.3.
    Вход по личному паролю, обязательное соглашение о конфиденциальности, пул заказов 🔴→🟡→🟢,
    бухгалтерия для роли с правом на кассу, уведомления со звуком — только для авторизованной команды. */
 (function () {
@@ -27,14 +27,14 @@
   function loginUI(note) {
     shell();
     root.innerHTML = '<div class="stf-in"><div class="stf-hd"><b>👷 Кабинет сотрудника DOMUS</b><button class="chip" data-s="close">✕ Закрыть</button></div><div class="box"><p class="muted">Введите личный пароль, который выдала хозяйка студии.</p>' + (note ? '<div class="err">' + esc(note) + '</div>' : '') + pw('sf-pw') +
-      '<label>Доверять этому устройству</label><select id="sf-tr"><option value="12h">12 часов</option><option value="week">Неделя</option><option value="month">Месяц</option></select><div id="sf-err"></div><button class="btn pri" data-s="login">Войти</button></div></div>';
+      '<p class="muted">Срок авто-входа на этом устройстве задаёт хозяйка студии.</p><div id="sf-err"></div><button class="btn pri" data-s="login">Войти</button></div></div>';
     var i = $('#sf-pw'); if (i) i.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
   }
   function doLogin() {
     var p = $('#sf-pw').value, b = $('[data-s=login]'); if (!p) { $('#sf-err').innerHTML = '<div class="err">Введите пароль.</div>'; return; }
     b.disabled = true;
-    H.api('staff_login', { pw: p, trust: $('#sf-tr').value }).then(function (r) {
-      ST = { t: r.token, me: r.me, nda: r.nda }; H.ls('staff_sess', { t: r.token, exp: r.expiresAt }); H.ls('is_admin_device', 1); H.ls('team', 1);   // с этого устройства статистика больше не считается
+    H.api('staff_login', { pw: p }).then(function (r) {
+      ST = { t: r.token, me: r.me, nda: r.nda }; if (r.trust === 'none') H.ls('staff_sess', null); else H.ls('staff_sess', { t: r.token, exp: r.expiresAt }); H.ls('is_admin_device', 1); H.ls('team', 1);   // с этого устройства статистика больше не считается
       if (r.needNda) ndaUI(); else enter();
     }, function (e) { b.disabled = false; $('#sf-err').innerHTML = '<div class="err">' + esc(etx(e)) + '</div>'; });
   }
@@ -48,12 +48,12 @@
   function enter() {
     call('staff_me').then(function (r) {
       ST.me = r.me; ST.role = r.role; if (r.needNda) { ST.nda = r.nda; return ndaUI(); }
-      TAB = ST.role.stage || +ST.role.deals ? 'jobs' : (+ST.role.money ? 'money' : 'news'); draw(); startPoll();
+      TAB = (ST.role.stages && ST.role.stages.length) || +ST.role.deals ? 'jobs' : (+ST.role.money ? 'money' : 'news'); draw(); startPoll();
     }, function (e) { loginUI(etx(e)); });
   }
   function draw() {
     var r = ST.role, tabs = [];
-    if (r.stage || +r.deals) tabs.push(['jobs', '📋 Сделки']); if (+r.money) tabs.push(['money', '💰 Бухгалтерия и Касса']); tabs.push(['news', '🛠 Обновления']); tabs.push(['set', '🔔 Уведомления']);
+    if ((r.stages && r.stages.length) || +r.deals) tabs.push(['jobs', '📋 Сделки']); if (+r.money) tabs.push(['money', '💰 Бухгалтерия и Касса']); tabs.push(['news', '🛠 Обновления']); tabs.push(['set', '🔔 Уведомления']);
     root.innerHTML = '<div class="stf-in"><div class="stf-hd"><div><b>👷 ' + esc(ST.me.name) + '</b><div class="muted">' + esc(ST.me.roleTitle) + ' · ✅ соглашение: ' + esc(fmtRu(ST.me.agreed || '')) + '</div></div><div><button class="chip" data-s="close">✕</button> <button class="chip" data-s="logout">🚪 Выйти</button></div></div>' +
       '<div class="chips">' + tabs.map(function (t) { return '<button class="chip' + (TAB === t[0] ? ' on' : '') + '" data-s="tab" data-p="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="sf-main"></div></div>';
     body();
@@ -66,8 +66,8 @@
   }
   function times(j, st) { var l = j.log[st] || {}; return (l.take ? '⏱ отклик ' + dur(l.take - l.pool) : '⏳ ждёт ' + dur(JOBS.now - l.pool)) + (l.done ? ' · выполнение ' + dur(l.done - l.take) : ''); }
   function jcard(j, kind) {
-    var st = ST.role.stage;
-    return '<div class="box stf-job"><b>' + (j.st === 'red' ? '🔴' : j.st === 'yellow' ? '🟡' : '🟢') + ' ' + esc(j.id) + ' · ' + esc(j.client || '—') + '</b>' + (j.phone ? ' · <a href="https://wa.me/' + esc(j.phone) + '" target="_blank" rel="noopener">+' + esc(j.phone) + '</a>' : '') + '<div class="muted pre">' + esc(String(j.summary || '').slice(0, 500)) + '</div><div class="muted">' + esc(STG[st] || '') + ': ' + times(j, st) + '</div>' +
+    var st = kind !== 'done' ? j.stage : (Object.keys(j.log).filter(function (k) { return j.log[k] && j.log[k].by === ST.me.id; }).pop() || j.stage);
+    return '<div class="box stf-job"><b>' + (j.st === 'red' ? '🔴' : j.st === 'yellow' ? '🟡' : '🟢') + ' ' + esc(j.id) + ' · ' + esc(j.client || '—') + '</b>' + (j.phone ? ' · <a href="https://wa.me/' + esc(j.phone) + '" target="_blank" rel="noopener">+' + esc(j.phone) + '</a>' : '') + '<div class="muted pre">' + esc(String(j.summary || '').slice(0, 500)) + '</div><div class="muted">' + esc(JOBS.stages[st] || st) + ': ' + times(j, st) + '</div>' +
       (kind === 'free' ? '<button class="btn pri" data-s="take" data-id="' + esc(j.id) + '">✋ Беру в работу</button>' : '') +
       (kind === 'mine' ? '<label>Фото результата (листок замера / 3D-рендер / готовая мебель)<input type="file" accept="image/*" data-s="jphoto" data-id="' + esc(j.id) + '"></label><div id="jp-' + esc(j.id) + '"></div><button class="btn wa" data-s="done" data-id="' + esc(j.id) + '">✅ Этап выполнен — передать дальше</button>' : '') + '</div>';
   }
@@ -116,7 +116,7 @@
   }
   function permTxt() { return !('Notification' in window) ? 'не поддерживается этим браузером' : Notification.permission === 'granted' ? 'включены' : Notification.permission === 'denied' ? 'запрещены в настройках браузера' : 'ещё не включены'; }
   function setDraw() {
-    var m = $('#sf-main'); m.innerHTML = '<div class="box"><h3>🔔 Уведомления о заказах</h3><p class="muted">Только для команды. Звук и баннер с иконкой DOMUS приходят о новых заказах и смене этапов вашей роли. Посетителям сайта уведомления не показываются и не запрашиваются.</p><p>Статус на этом устройстве: <b>' + permTxt() + '</b></p><button class="btn pri" data-s="perm">🔔 Включить уведомления на этом устройстве</button><button class="btn" data-s="test">🔊 Проверить звук</button>' +
+    var m = $('#sf-main'); m.innerHTML = '<div class="box"><h3>🔔 Уведомления о заказах</h3><p class="muted">Только для команды. Звук и баннер с иконкой DOMUS приходят о новых заказах и смене этапов вашей роли. Посетителям сайта уведомления не показываются и не запрашиваются.</p><p>Статус на этом устройстве: <b>' + permTxt() + '</b></p><button class="btn pri" data-s="perm">🔔 Включить уведомления на этом устройстве</button><button class="btn" data-s="test">🔊 Проверить звук и баннер</button><button class="btn" data-s="tgtest">📨 Проверить Telegram</button>' +
       '<label class="ctor-cons"><input type="checkbox" id="q-on"' + (ST.me.quiet !== false ? ' checked' : '') + ' data-s="quiet"> 🌙 Ночной тихий режим 22:00–08:00 (без звука и без дубля в Telegram)</label>' +
       '<p class="muted">Дубль в Telegram приходит, если хозяйка указала ваш Telegram ID — он работает и когда сессия входа закончилась. Баннер и звук в приложении работают, пока приложение открыто и вы вошли.</p></div>';
   }
@@ -156,9 +156,10 @@
     if (s === 'per') { PER = t.getAttribute('data-p'); return moneyDraw(); }
     if (s === 'dst') return setStatus(t);
     if (s === 'expadd') { var tt = $('#ex-t').value, a = $('#ex-a').value; t.disabled = true; return call('staff_dealSave', { kind: 'expense', status: '', item: tt, total: a }).then(function () { moneyLoad(); toast('✅ Расход записан'); }, function (er) { t.disabled = false; toast(etx(er)); }); }
-    if (s === 'exdel') { if (!confirm('Удалить запись?')) return; return call('staff_dealDel', { id: t.getAttribute('data-id') }).then(function () { moneyLoad(); }, function (er) { toast(etx(er)); }); }
+    if (s === 'exdel') { var xid = t.getAttribute('data-id'); return H.ask('Удалить запись о расходе ' + xid + '? Это нельзя отменить.', function () { call('staff_dealDel', { id: xid }).then(function () { moneyLoad(); }, function (er) { toast(etx(er)); }); }); }
     if (s === 'perm') { if (!('Notification' in window)) return toast('Браузер не поддерживает уведомления.'); return Notification.requestPermission().then(function (p) { if (p === 'granted') call('staff_push', { sub: { perm: 'granted' } }).then(function () {}, function () {}); setDraw(); beep(); }); }
     if (s === 'test') { banner('Проверка: так будет выглядеть новый заказ 🔴'); }
+    if (s === 'tgtest') { t.disabled = true; return call('staff_tgTest').then(function (r) { t.disabled = false; toast(r.sent ? '✅ Сообщение пришло в Telegram' : '⚠️ ' + r.err); }, function (er) { t.disabled = false; toast(etx(er)); }); }
   }
   function open() {
     shell(); var v = sload();

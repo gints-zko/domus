@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия v1.0.2 — три темы: изумрудная (по умолчанию), светлая чертёжная, тёмная ночная */
+/* DOMUS • Мебельная студия v1.0.3 — три темы: изумрудная (по умолчанию), светлая чертёжная, тёмная ночная */
 :root,:root[data-theme=emerald]{--bg:#285146;--card:#2f5d51;--ink:#f6efd8;--mut:#b9cfc4;--line:#3f7062;--pri:#8f6d1a;--pri2:#b8912f;--pt:#ecd18a;--acc:#25837a;--green:#1fa855;--gold:#e3c066;--red:#e5384f;--tint:#3a6a5c;--tint-ink:#f6efd8;--glow:rgba(227,192,102,.3);--shadow:0 6px 20px rgba(0,0,0,.28);--hdr-bg:#385c50;--hdr-ink:#ecd18a;--logo-bg:#385c50}
 :root[data-theme=light]{--bg:#eeeeec;--card:#fff;--ink:#1d1d1f;--mut:#6a6a6e;--line:#d6d6d3;--pri:#2b2b2e;--pri2:#4a4a4f;--pt:#2b2b2e;--acc:#555a60;--green:#1a7f45;--gold:#8a6d1d;--red:#c62828;--tint:#e1e1de;--tint-ink:#1d1d1f;--glow:rgba(0,0,0,.18);--shadow:0 4px 16px rgba(0,0,0,.08);--hdr-bg:#e6e6e6;--hdr-ink:#1d1d1f;--logo-bg:#e6e6e6}
 :root[data-theme=dark]{--bg:#161616;--card:#232325;--ink:#f4f4f4;--mut:#a9a9ad;--line:#3a3a3d;--pri:#e8e8e8;--pri2:#bdbdbd;--pt:#ffffff;--acc:#8d9399;--green:#2fbf6b;--gold:#e3c066;--red:#ff6b6b;--tint:#333336;--tint-ink:#fff;--glow:rgba(255,255,255,.25);--shadow:0 6px 20px rgba(0,0,0,.5);--hdr-bg:#333333;--hdr-ink:#fff;--logo-bg:#333333}
@@ -308,3 +308,9 @@ html.ctor-open{overflow:hidden}
 .stf-nda{white-space:pre-wrap;max-height:48vh;overflow:auto;font-size:14px;line-height:1.45}
 .stf-ban{position:fixed;left:10px;right:10px;top:10px;z-index:99;background:var(--card);border:2px solid var(--pt);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}.stf-ban img{width:40px;height:40px;border-radius:10px}
 .stf-job .row2{display:flex;gap:8px;flex-wrap:wrap}.stf-job .btn{width:auto;flex:1 1 140px}
+
+/* ===== v1.0.3: окно подтверждения ===== */
+.ask-lb{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.ask-box{background:var(--card);color:var(--ink);border-radius:16px;padding:16px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.ask-t{white-space:pre-wrap;margin:8px 0 12px;line-height:1.4}.ask-b{display:flex;gap:8px;flex-wrap:wrap}.ask-b .btn{flex:1 1 140px}
+.stf-in .tabs2,.chips.wrap{flex-wrap:wrap}
