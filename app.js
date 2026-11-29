@@ -1,8 +1,8 @@
-/* DOMUS • Мебельная студия — витрина-конструктор v1.0.3.
+/* DOMUS • Мебельная студия — витрина-конструктор v1.0.4.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v1.0.3';
+  var VER = 'v1.0.4';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
@@ -1032,11 +1032,18 @@
     if (window[g]) return window[g].open();
     var sc = document.createElement('script'); sc.src = file + '?v=' + VER; sc.onload = function () { if (window[g]) window[g].open(); }; document.head.appendChild(sc);
   }
+  function hasSess(k) { var v = ls(k); return !!(v && v.t && v.exp > Date.now()); }
+  function bootOv(txt) { var o = document.createElement('div'); o.className = 'boot-ov'; o.textContent = txt; document.body.appendChild(o); return o; }
   function openAdmin() {
     if (window.DOMUSADM) return window.DOMUSADM.open();
+    var ov = hasSess('adm_sess') ? bootOv('⏳ Открываю админку…') : null;   // сессия есть — сразу показываем отклик, пока догружается модуль
     var sc = document.createElement('script'); sc.src = 'admin.js?v=' + VER;
-    sc.onload = function () { if (window.DOMUSADM) window.DOMUSADM.open(); };
+    sc.onload = function () { if (window.DOMUSADM) window.DOMUSADM.open(); if (ov) ov.remove(); };
+    sc.onerror = function () { if (ov) ov.remove(); };
     document.head.appendChild(sc);
+  }
+  function prefetchModules() {   // у владельца и сотрудников модули подгружаются заранее: вход по сохранённой сессии срабатывает мгновенно
+    [['adm_sess', 'admin.js', 'DOMUSADM'], ['staff_sess', 'staff.js', 'DOMUSSTAFF']].forEach(function (m) { if (hasSess(m[0]) && !window[m[2]]) { var sc = document.createElement('script'); sc.src = m[1] + '?v=' + VER; document.head.appendChild(sc); } });
   }
   document.addEventListener('pointerdown', function (e) {
     if (!e.target.closest || !e.target.closest('.verbar')) return;
@@ -1063,7 +1070,7 @@
   }
   window.DOMUS = { notify: notify, ask: ask, S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf };
   function boot() {
-    upInit(); loadChlog();
+    upInit(); loadChlog(); setTimeout(prefetchModules, 600);
     if (/^#cab\b/.test(location.hash)) setTimeout(function () { openLazy('DOMUSSTAFF', 'staff.js'); }, 400);   // ссылка из Telegram-уведомления
     var th = ls('theme'); setTheme(th === 'light' || th === 'dark' ? th : 'emerald');
     var vv = ls('vmode'); S.view = ['grid', 'list', 'big', 'reels'].indexOf(vv) >= 0 ? vv : 'grid'; S.hdr = ls('hdr') === 1;

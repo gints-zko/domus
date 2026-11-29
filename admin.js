@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — «Режим администратора» v1.0.3 (модуль admin.js).
+/* DOMUS • Мебельная студия — «Режим администратора» v1.0.4 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль хозяйки здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -51,8 +51,16 @@
   function open() {
     shell();
     var sv = sload(), tk = sv && sv.t;
-    if (tk) { A = { t: tk, path: [], view: 'floors', q: '', flt: 'all', hide: false, stock: null }; S.admT = tk; startOwnerPoll(); return refresh().catch(loginUI); }
+    if (tk) {   // v1.0.4: сессия есть и срок не вышел — открываем админку сразу, без окна пароля и без ожидания сети
+      A = { t: tk, path: [], view: 'floors', q: '', flt: 'all', hide: false, stock: null }; S.admT = tk;
+      $('.adm-main').innerHTML = '<p class="muted" style="padding:24px;text-align:center">⏳ Открываю админку…</p>'; startOwnerPoll();
+      return refresh().catch(resumeFail);
+    }
     loginUI();
+  }
+  function resumeFail(e) {   // окно пароля — только если сервер сказал, что сессия сброшена; при сбое сети сессию не трогаем
+    if (e && e.code === 'adm_auth') return;   // call() уже сбросил сессию и откроет окно пароля
+    $('.adm-main').innerHTML = '<div class="box"><p>Нет связи с сервером. Ваш вход сохранён — проверьте интернет.</p><button class="btn pri" data-a="retry">🔄 Повторить</button><button class="btn" data-a="relogin">🔑 Войти по паролю</button></div>';
   }
   function loginUI() {
     shell(); $('.adm-top').innerHTML = ''; $('.adm-back').innerHTML = ''; $('.adm-drawer').innerHTML = ''; setDrawer(false); $('.adm-ban').innerHTML = ''; $('.adm-main').innerHTML = '';
@@ -787,7 +795,7 @@
   function jobCard(j) {
     var stn = (A.jb.stages || {})[j.stage] || j.stage;
     return '<div class="box deal"><b>' + (j.st === 'red' ? '🔴' : j.st === 'yellow' ? '🟡' : '🟢') + ' ' + esc(j.id) + ' · ' + esc(j.client || '—') + '</b>' + (j.phone ? ' · <a href="https://wa.me/' + esc(j.phone) + '" target="_blank" rel="noopener">+' + esc(j.phone) + '</a>' : '') +
-      '<div>' + esc(stn) + ' — ' + esc(LIGHTS[j.st] || '') + (j.ownerName ? ' · ' + esc(j.ownerName) : '') + '</div><div class="muted pre">' + esc(String(j.summary || '').slice(0, 240)) + '</div>' + jobTimes(j) +
+      '<div>' + esc(stn) + ' — ' + esc(j.stage === 'workshop' && j.st === 'red' ? '🔴 Свободно / ждёт распила' : (LIGHTS[j.st] || '')) + (j.ownerName ? ' · ' + esc(j.ownerName) : '') + '</div><div class="muted pre">' + esc(String(j.summary || '').slice(0, 240)) + '</div>' + jobTimes(j) +
       '<div class="adm-row">' + (A.jb.chain || ['measure', 'design', 'install']).filter(function (k) { return j.log[k] && j.log[k].done; }).map(function (k) { return '<button class="chip" data-a="jbfile" data-id="' + esc(j.id) + '" data-p="' + k + '">📷 ' + esc((A.jb.stages[k] || k).replace(/^\S+\s/, '')) + '</button>'; }).join('') + '</div></div>';
   }
   function drawJobs() {
@@ -816,6 +824,7 @@
     $('.adm-main').innerHTML = '<h2>👥 Сотрудники и роли</h2><div id="sf-body"><p class="muted">⏳ Загружаю…</p></div>';
     call('adm_staff').then(function (r) { A.sf = r; staffBody(); }).catch(function (x) { var el = $('#sf-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
   }
+  var BASE_ROLES = ['buh', 'measure', 'design', 'workshop', 'install'];
   var TRUST = [['none','Без запоминания'],['12h','12 часов'],['week','Неделя (7 дней)'],['month','Месяц (30 дней)']];
   function trustName(k) { var r = TRUST.filter(function (x) { return x[0] === k; })[0]; return r ? r[1] : k; }
   function trustSel(id, v) { return '<select id="' + id + '">' + TRUST.map(function (x) { return '<option value="' + x[0] + '"' + (v === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'; }
@@ -825,15 +834,17 @@
     el.innerHTML = '<div class="box"><b>👑 Мой авто-вход (Хозяйка)</b><label>Разрешённый срок авто-входа на устройстве</label>' + trustSel('ot-sel', r.ownerTrust) + '<button class="btn" data-a="otsave">💾 Сохранить мой срок</button><p class="muted">После правильного пароля устройство запоминается на выбранный срок; при «Без запоминания» пароль спрашивается при каждом открытии.</p></div>' +
       '<div class="adm-row"><button class="btn pri" data-a="sfnew">➕ Добавить сотрудника</button><button class="btn" data-a="sfresetall">🔒 Сбросить все устройства команды</button></div>' +
       (r.staff.length ? r.staff.map(function (s) {
-        return '<div class="box deal"><b><a href="#" data-a="sfcard" data-id="' + esc(s.id) + '">' + esc(s.name) + '</a></b> · ' + esc(s.roleTitle) + (s.fired ? ' · <b>⛔ доступ отключён (уволен)</b>' : (s.active ? '' : ' · <i>отключён</i>')) + '<div class="muted">' + (s.phone ? 'WhatsApp / Telegram: +' + esc(s.phone) : 'телефон не указан') + (s.tg ? ' · TG ID ' + esc(s.tg) : '') + ' · авто-вход: ' + esc(trustName(s.trust)) + '</div>' +
-          '<div>' + (s.agreed ? '✅ Соглашение подписано: ' + esc(fmtRu(s.agreed)) : '⏳ Соглашение ещё не подписано') + (s.hasPin ? '' : ' · ПИН не задан') + '</div>' +
+        var c = s.cnt || { r: 0, y: 0, g: 0 }, id = 's:' + s.id, op = A.acc && A.acc[id];
+        return '<div class="acc' + (op ? ' open' : '') + '" data-acc="' + esc(id) + '"><button class="acc-h" data-a="acc" data-id="' + esc(id) + '" aria-expanded="' + (op ? 'true' : 'false') + '"><span class="acc-l"><b>' + esc(s.name) + '</b><span class="muted">' + esc(s.roleTitle) + (s.fired ? ' · ⛔ уволен' : '') + ' · ' + (s.agreed ? '✅ соглашение' : '⏳ без соглашения') + '</span></span><span class="acc-r"><span class="cn r" title="Свободных заказов этапа"><i></i>' + c.r + '</span><span class="cn y" title="Сейчас в работе"><i></i>' + c.y + '</span><span class="cn g" title="Сдано за месяц"><i></i>' + c.g + '</span><span class="acc-ar">' + (op ? '▲' : '▼') + '</span></span></button>' +
+          '<div class="acc-b"><div class="acc-in"><div class="muted">' + (s.phone ? 'WhatsApp / Telegram: +' + esc(s.phone) : 'телефон не указан') + (s.tg ? ' · TG ID ' + esc(s.tg) : '') + ' · авто-вход: ' + esc(trustName(s.trust)) + '</div>' +
+          '<div>' + (s.agreed ? '✅ Соглашение подписано: ' + esc(fmtRu(s.agreed)) : '⏳ Соглашение ещё не подписано') + (s.hasPin ? '' : ' · ПИН не задан') + (s.fired ? ' · <b>⛔ доступ отключён</b>' : (s.active ? '' : ' · <i>отключён</i>')) + '</div>' +
           '<div class="adm-row"><button class="chip" data-a="sfcard" data-id="' + esc(s.id) + '">📊 Отчёт</button><button class="chip" data-a="sfedit" data-id="' + esc(s.id) + '">✏️ Изменить</button><button class="chip" data-a="sftg" data-id="' + esc(s.id) + '">📨 Проверить Telegram</button></div>' +
-          '<div class="adm-row">' + (s.fired ? '<button class="chip" data-a="sfunfire" data-id="' + esc(s.id) + '">↩️ Вернуть доступ</button>' : '<button class="chip" data-a="sfpin" data-id="' + esc(s.id) + '">🔄 Сменить ПИН-код и забыть устройства</button><button class="chip" data-a="sfreset" data-id="' + esc(s.id) + '">🔒 Сбросить устройства</button><button class="chip" data-a="sffire" data-id="' + esc(s.id) + '">⛔ Отключить доступ (уволен)</button>') + '<button class="chip" data-a="sfdel" data-id="' + esc(s.id) + '">🗑 Удалить</button></div></div>';
+          '<div class="adm-row">' + (s.fired ? '<button class="chip" data-a="sfunfire" data-id="' + esc(s.id) + '">↩️ Вернуть доступ</button>' : '<button class="chip" data-a="sfpin" data-id="' + esc(s.id) + '">🔄 Сменить ПИН-код и забыть устройства</button><button class="chip" data-a="sfreset" data-id="' + esc(s.id) + '">🔒 Сбросить устройства</button><button class="chip" data-a="sffire" data-id="' + esc(s.id) + '">⛔ Отключить доступ (уволен)</button>') + '<button class="chip" data-a="sfdel" data-id="' + esc(s.id) + '">🗑 Удалить</button></div></div></div></div>';
       }).join('') : '<p class="muted">Сотрудников пока нет.</p>') +
       '<h3>🎭 Роли и права</h3><p class="muted">Управление ценами, настройками сайта и паролями команды — только у Хозяйки, ни одной роли оно не выдаётся.</p>' +
       r.roles.map(function (x) {
-        var custom = ['buh', 'measure', 'design', 'install'].indexOf(x.key) < 0;
-        return '<div class="box"><b>' + esc(x.title) + '</b><div class="muted">' + (+x.money ? '💰 Бухгалтерия и Касса' : '') + (+x.money && x.stages.length ? ' · ' : '') + (x.stages.length ? '📋 Этапы: ' + x.stages.map(function (k) { return esc(stageTitle(k)); }).join(', ') : (+x.money ? '' : 'без прав')) + '</div><div class="adm-row"><button class="chip" data-a="rledit" data-id="' + esc(x.key) + '">✏️ Изменить</button>' + (custom ? '<button class="chip" data-a="rldel" data-id="' + esc(x.key) + '">🗑️ Удалить роль</button>' : '') + '</div></div>';
+        var custom = BASE_ROLES.indexOf(x.key) < 0, id = 'r:' + x.key, op = A.acc && A.acc[id];
+        return '<div class="acc' + (op ? ' open' : '') + '" data-acc="' + esc(id) + '"><button class="acc-h" data-a="acc" data-id="' + esc(id) + '" aria-expanded="' + (op ? 'true' : 'false') + '"><span class="acc-l"><b>' + esc(x.title) + '</b><span class="muted">' + (+x.money ? '💰 касса' : '') + (+x.money && x.stages.length ? ' · ' : '') + (x.stages.length ? '📋 этапов: ' + x.stages.length : (+x.money ? '' : 'без прав')) + '</span></span><span class="acc-r"><span class="acc-ar">' + (op ? '▲' : '▼') + '</span></span></button><div class="acc-b"><div class="acc-in"><div class="muted">' + (+x.money ? '💰 Бухгалтерия и Касса' : '') + (+x.money && x.stages.length ? ' · ' : '') + (x.stages.length ? '📋 Этапы: ' + x.stages.map(function (k) { return esc(stageTitle(k)); }).join(', ') : (+x.money ? '' : 'без прав')) + '</div><div class="adm-row"><button class="chip" data-a="rledit" data-id="' + esc(x.key) + '">✏️ Изменить</button>' + (custom ? '<button class="chip" data-a="rldel" data-id="' + esc(x.key) + '">🗑️ Удалить роль</button>' : '') + '</div></div></div></div>';
       }).join('') + '<button class="btn" data-a="rlnew">➕ Новая рабочая роль</button>' +
       '<h3>🔗 Этапы сделок</h3><p class="muted">Цепочка: ' + r.stages.map(function (x) { return esc(x.title); }).join(' → ') + ' → 🏁 Сдано. У каждого этапа свой светофор 🔴→🟡→🟢 и хронометраж.</p>' +
       r.stages.filter(function (x) { return x.custom; }).map(function (x) { return '<div class="box">' + esc(x.title) + ' <button class="chip" data-a="stgdel" data-id="' + esc(x.key) + '">🗑 Удалить этап</button></div>'; }).join('') +
@@ -849,7 +860,16 @@
       '<label>Разрешённый срок авто-входа на устройстве</label>' + trustSel('sf-tr', s.trust || '12h') +
       '<label>' + (s.id ? 'Новый ПИН-код / пароль (оставьте пустым, чтобы не менять)' : 'Личный ПИН-код / пароль (от 6 символов)') + '</label>' + pwField('sf-w', 'ПИН-код сотрудника') + '<label><input type="checkbox" id="sf-a"' + (s.active !== false && !s.fired ? ' checked' : '') + (s.fired ? ' disabled' : '') + '> Доступ включён</label><div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="sfsave" data-id="' + esc(s.id || '') + '" data-tr="' + esc(s.trust || '12h') + '">💾 Сохранить</button><button class="btn" data-a="mclose">Закрыть</button>');
   }
-    EXT.otsave = function (b) { lock(b); call('adm_ownerTrust', { trust: $('#ot-sel').value }).then(function (r) { unlock(b); A.sf.ownerTrust = r.ownerTrust; toast('✅ Срок авто-входа сохранён: ' + trustName(r.ownerTrust)); }).catch(function (x) { unlock(b); toast(msg(x)); }); };
+    EXT.retry = function () { $('.adm-main').innerHTML = '<p class="muted" style="padding:24px;text-align:center">⏳ Подключаюсь…</p>'; refresh().catch(resumeFail); };
+  EXT.relogin = function () { H.ls('adm_sess', null); S.admT = ''; loginUI(); };
+  EXT.acc = function (t) { var id = t.getAttribute('data-id'), box = t.closest('.acc'); A.acc = A.acc || {}; A.acc[id] = !A.acc[id]; box.classList.toggle('open', !!A.acc[id]); t.setAttribute('aria-expanded', A.acc[id] ? 'true' : 'false'); var ar = t.querySelector('.acc-ar'); if (ar) ar.textContent = A.acc[id] ? '▲' : '▼'; };
+  EXT.otsave = function (b) {
+    lock(b); call('adm_ownerTrust', { trust: $('#ot-sel').value }).then(function (r) {
+      unlock(b); A.sf.ownerTrust = r.ownerTrust;
+      if (r.ownerTrust === 'none') H.ls('adm_sess', null); else ssave(S.admT || A.t, r.expiresAt);   // токен и expiresAt сразу пишем в localStorage
+      toast('✅ Срок авто-входа сохранён: ' + trustName(r.ownerTrust));
+    }).catch(function (x) { unlock(b); toast(msg(x)); });
+  };
   EXT.stgsave = function (b) { lock(b); call('adm_stageSave', { title: $('#stg-t').value, after: $('#stg-a').value }).then(function (r) { unlock(b); A.sf.stages = r.stages; staffBody(); toast('✅ Этап добавлен в цепочку'); }).catch(function (x) { unlock(b); $('#stg-err').textContent = x && x.code === 'dup' ? 'Такой этап уже есть.' : msg(x); }); };
   EXT.stgdel = function (t) { call('adm_stageDel', { id: undefined, key: t.getAttribute('data-id') }).then(function (r) { A.sf.stages = r.stages; A.sf.roles = r.roles; staffBody(); toast('Этап удалён'); }).catch(function (x) { toast(x && x.code === 'stage_used' ? 'В этом этапе есть незавершённые заказы — сначала завершите их.' : msg(x)); }); };
   EXT.sfpin = function (t) {
@@ -886,7 +906,7 @@
   EXT.ndasave = function (b) { lock(b); call('adm_ndaSave', { text: $('#nda-t').value }).then(function (r) { unlock(b); A.sf.nda = r.nda; toast('✅ Текст соглашения сохранён'); }).catch(function (x) { unlock(b); toast(msg(x)); }); };
   EXT.ndadef = function () { $('#nda-t').value = A.sf.ndaDef; };
   function rlForm(x) {
-    x = x || { title: '', money: 0, stages: [] }; var base = x.key && ['buh', 'measure', 'design', 'install'].indexOf(x.key) >= 0;
+    x = x || { title: '', money: 0, stages: [] }; var base = x.key && BASE_ROLES.indexOf(x.key) >= 0;
     modal('<h2>' + (x.key ? '✏️ Роль «' + esc(x.title) + '»' : '➕ Новая рабочая роль') + '</h2><label>Название</label><input id="rl-t" maxlength="40" value="' + esc(x.title) + '"' + (base ? ' disabled' : '') + '><label><input type="checkbox" id="rl-m"' + (+x.money ? ' checked' : '') + '> 💰 Доступ к «Бухгалтерии и Кассе»</label><label>📋 Этапы сделок, с которыми работает роль (можно несколько или все)</label>' +
       '<div class="adm-row"><button class="chip" data-a="rlall">Отметить все</button><button class="chip" data-a="rlnone">Снять все</button></div>' +
       A.sf.stages.map(function (s) { return '<label class="ctor-ck"><input type="checkbox" class="rl-st" value="' + esc(s.key) + '"' + (x.stages.indexOf(s.key) >= 0 ? ' checked' : '') + '> ' + esc(s.title) + '</label>'; }).join('') +

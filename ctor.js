@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — визуальный конструктор мебели v1.0.3.
+/* DOMUS • Мебельная студия — визуальный конструктор мебели v1.0.4.
    Живой SVG-чертёж, расчёт «от/до», три комплектации, заявка в Telegram-бот и воронку «Сделки».
    Подключается по требованию (кнопка «🧩 Конструктор мебели»). */
 (function () {
@@ -178,7 +178,7 @@
       '<h3>3. Расчёт и комплектации</h3><div id="ct-price"></div>' +
       '<h3>4. Отправить заявку</h3><label>Ваше имя<input id="ct-name" maxlength="60" autocomplete="name"></label><label>Телефон (WhatsApp)<input id="ct-phone" type="tel" inputmode="tel" placeholder="+7 777 123 45 67" autocomplete="tel"></label>' +
       '<div class="adm-row"><label class="btn ctor-file">📸 Приложить фото стены или ниши<input id="ct-photo" type="file" accept="image/*" hidden></label></div><div id="ct-pv"></div>' +
-      '<label class="ctor-cons"><input type="checkbox" id="ct-cons"> Я согласен(на) на обработку персональных данных (Политика ПД — во вкладке «☰ Ещё»)</label><div id="ct-msg"></div>' +
+      '<label class="ctor-cons"><input type="checkbox" id="ct-cons"><span>Я согласен(на) на обработку персональных данных (Политика ПД — во вкладке «☰ Ещё»)</span></label><div id="ct-msg"></div>' +
       '<button class="btn pri" data-c="send">📨 Отправить заявку с чертежом и расчётом</button><button class="btn" data-c="dl">🔗 Скачать картинку расчёта</button><button class="btn" data-c="close">Закрыть</button><p class="muted">Это ориентировочный расчёт. Точную стоимость назовёт мастер после бесплатного замера.</p></div>';
     document.body.appendChild(el); document.documentElement.classList.add('ctor-open');
     el.addEventListener('click', onClick); el.addEventListener('input', onInput); el.addEventListener('change', onChange);
