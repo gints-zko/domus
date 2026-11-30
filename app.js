@@ -1,8 +1,8 @@
-/* DOMUS • Мебельная студия — витрина-конструктор v1.0.4.
+/* DOMUS • Мебельная студия — витрина-конструктор v1.0.5.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v1.0.4';
+  var VER = 'v1.0.5';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
@@ -16,7 +16,7 @@
   var PH = {}, PHP = {}, QUEUE = [], BUSY = 0, DEFERRED = null, TQ = [], TT = null, SEEN = {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function ls(k, v) { try { if (v === undefined) { var x = localStorage.getItem('domus:' + k); return x ? JSON.parse(x) : null; } localStorage.setItem('domus:' + k, JSON.stringify(v)); } catch (e) { return null; } }
+  function ls(k, v) { try { if (v === undefined) { var x = localStorage.getItem('domus:' + k); return x ? JSON.parse(x) : null; } if (v === null) { localStorage.removeItem('domus:' + k); return null; } localStorage.setItem('domus:' + k, JSON.stringify(v)); } catch (e) { return null; } }
   function money(n) { return String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   function price(p) { return p.price > 0 ? 'от ' + money(p.price) + ' ₸' : 'цена по запросу'; }
   function normPhone(raw) {
@@ -27,7 +27,8 @@
   }
   function localDay() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   var ERR = {
-    stf_auth: 'Сессия сотрудника закончилась. Войдите снова.', stf_off: 'Доступ отключён. Обратитесь к хозяйке студии.', tg_is_admin: 'Этот Telegram ID принадлежит администратору бота.', stage_used: 'В этом этапе есть незавершённые заказы.', dup: 'Такой пункт уже есть.', stf_bad: 'Пароль не подошёл.', need_nda: 'Сначала подтвердите соглашение о конфиденциальности.', no_access: 'Нет доступа к этому разделу.', job_taken: 'Заказ уже взял другой сотрудник.', no_job: 'Заказ не найден.', need_photo: 'Приложите фото этапа.', bad_role: 'Выберите роль.', pw_short: 'Пароль — от 6 символов.', pw_dup: 'Такой пароль уже у другого сотрудника — придумайте другой.', role_used: 'Сначала переведите сотрудников с этой роли.', no_staff: 'Сотрудник не найден.',
+    use_pay: 'Этот этап закрывается в бухгалтерии кнопкой оплаты.', owner_off: 'Включите «Я тоже выполняю этапы» в блоке «Мой авто-вход».', bad_stage: 'Для этой причины нельзя выбрать такой этап.', not_paid: 'Сумма оплаты меньше суммы заказа — внесите остаток.',
+    stf_auth: 'Сессия сотрудника закончилась. Войдите снова.', stf_off: 'Доступ отключён. Обратитесь к хозяйке студии.', tg_is_admin: 'Этот Telegram ID принадлежит администратору бота.', stage_used: 'В этом этапе есть незавершённые заказы.', dup: 'Такой пункт уже есть.', stf_bad: 'Пароль не подошёл.', need_nda: 'Сначала подтвердите соглашение о конфиденциальности.', no_access: 'Нет доступа к этому разделу.', job_taken: 'Заказ уже взял другой сотрудник.', no_job: 'Заказ не найден.', need_photo: 'Приложите фото этапа.', bad_role: 'Выберите должность.', pw_short: 'Пароль — от 6 символов.', pw_dup: 'Такой пароль уже у другого сотрудника — придумайте другой.', role_used: 'Сначала переведите сотрудников с этой должности.', no_staff: 'Сотрудник не найден.',
     need_consent: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.', consent_required: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.',
     no_gateway: 'Витрина ещё не подключена к таблице: владельцу нужно нажать «ВСЁ В ОДНОМ» в пульте.',
     network: 'Нет связи с интернетом или сервером. Проверьте соединение и попробуйте ещё раз.',
@@ -1032,7 +1033,7 @@
     if (window[g]) return window[g].open();
     var sc = document.createElement('script'); sc.src = file + '?v=' + VER; sc.onload = function () { if (window[g]) window[g].open(); }; document.head.appendChild(sc);
   }
-  function hasSess(k) { var v = ls(k); return !!(v && v.t && v.exp > Date.now()); }
+  function hasSess(k) { var v = ls(k); return !!(v && v.t && (+v.expiresAt || +v.exp) > Date.now()); }
   function bootOv(txt) { var o = document.createElement('div'); o.className = 'boot-ov'; o.textContent = txt; document.body.appendChild(o); return o; }
   function openAdmin() {
     if (window.DOMUSADM) return window.DOMUSADM.open();
@@ -1054,7 +1055,7 @@
   document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.verbar')) e.preventDefault(); });
   /* ---------- v1.0.3: единое окно подтверждения «Да, подтвердить / Отмена» для всех удалений, сбросов и блокировок ---------- */
   function ask(text, yes, o) {
-    o = o || {}; var old = document.querySelector('.ask-lb'); if (old) old.remove();
+    o = o || {}; var old = document.querySelector('.ask-lb:not(.ret-lb)'); if (old) old.remove();
     var el = document.createElement('div'); el.className = 'ask-lb'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="ask-box"><h3>' + esc(o.title || '⚠️ Подтвердите действие') + '</h3><div class="ask-t">' + esc(text) + '</div>' + (o.extra || '') + '<div class="ask-b"><button class="btn danger" data-ask="y">' + esc(o.yes || 'Да, подтвердить') + '</button><button class="btn" data-ask="n">Отмена</button></div></div>';
     el.addEventListener('click', function (e) { var b = e.target.closest('[data-ask]'); if (e.target === el) return el.remove(); if (!b) return; if (b.getAttribute('data-ask') === 'y') { var f = el; el.remove(); yes(f); } else el.remove(); });
@@ -1068,7 +1069,46 @@
     if (!silent) beep();
     try { if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') { if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(function (reg) { reg.showNotification('DOMUS', { body: txt, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'domus-job', silent: !!silent }); }); else new Notification('DOMUS', { body: txt, icon: 'icons/icon-192.png' }); } } catch (e) {}
   }
-  window.DOMUS = { notify: notify, ask: ask, S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf };
+  /* ---------- v1.0.5: общее окно «↩️ Вернуть / Доработка» (кабинет сотрудника и админка хозяйки) ---------- */
+  function shrinkSmall(file) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader(); fr.onerror = function () { rej({ code: 'bad_photo' }); };
+      fr.onload = function () { var im = new Image(); im.onerror = function () { rej({ code: 'bad_photo' }); }; im.onload = function () { var sc = Math.min(1, 900 / Math.max(im.width, im.height)), w = Math.round(im.width * sc), h = Math.round(im.height * sc), q = 0.7, d = '', cv = document.createElement('canvas'), i; for (i = 0; i < 14; i++) { cv.width = w; cv.height = h; var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.drawImage(im, 0, 0, w, h); d = cv.toDataURL('image/jpeg', q); if (d.length <= 42000) return res(d); if (q > 0.4) q -= 0.1; else { w = Math.round(w * 0.82); h = Math.round(h * 0.82); } } rej({ code: 'photo_big' }); }; im.src = fr.result; };
+      fr.readAsDataURL(file);
+    });
+  }
+  function retForm(o) {   // o.job, o.chain, o.stages (названия), o.send(data) -> Promise
+    var old = document.querySelector('.ret-lb'); if (old) old.remove();
+    var j = o.job, ch = o.chain || [], fi = j.stage === 'done' ? ch.length : ch.indexOf(j.stage), canChange = fi > ch.indexOf('design'), photo = '';
+    var opts = ch.filter(function (k, i) { return i < fi && k !== 'prepay' && k !== 'final'; });
+    var el = document.createElement('div'); el.className = 'ask-lb ret-lb'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = '<div class="ask-box ret-box"><h3>↩️ Вернуть / Доработка · ' + esc(j.id) + '</h3><div class="muted">' + esc(j.client || '') + '</div>' +
+      '<label class="ret-r"><input type="radio" name="ret-w" value="change"' + (canChange ? ' checked' : ' disabled') + '><span>📝 Изменение от заказчика <i class="muted">(возврат в Дизайн; не ошибка сотрудника)</i></span></label>' +
+      '<label class="ret-r"><input type="radio" name="ret-w" value="defect"' + (canChange ? '' : ' checked') + (opts.length ? '' : ' disabled') + '><span>⚠️ Ошибка / Брак этапа</span></label>' +
+      '<div id="ret-st" style="display:' + (canChange ? 'none' : 'block') + '"><label>Виновный этап</label><select id="ret-sel">' + opts.map(function (k) { return '<option value="' + esc(k) + '">' + esc((o.stages || {})[k] || k) + '</option>'; }).join('') + '</select></div>' +
+      '<label>Причина и комментарий (обязательно)</label><textarea id="ret-c" rows="3" maxlength="300" placeholder="Что нужно исправить"></textarea>' +
+      '<label>Фото брака (по желанию)<input type="file" accept="image/*" id="ret-f"></label><div id="ret-pv"></div><div id="ret-e" class="err" style="display:none"></div>' +
+      '<div class="ask-b"><button class="btn danger" id="ret-go">↩️ Вернуть заказ</button><button class="btn" id="ret-no">Отмена</button></div></div>';
+    function q(x) { return el.querySelector(x); }
+    function why() { var r = el.querySelector('input[name=ret-w]:checked'); return r ? r.value : 'change'; }
+    el.addEventListener('change', function (e) {
+      if (e.target.name === 'ret-w') q('#ret-st').style.display = why() === 'defect' ? 'block' : 'none';
+      if (e.target.id === 'ret-f') { var f = e.target.files && e.target.files[0]; if (!f) { photo = ''; q('#ret-pv').innerHTML = ''; return; } shrinkSmall(f).then(function (d) { photo = d; q('#ret-pv').innerHTML = '<img class="cprev" src="' + d + '" alt="Фото брака">'; }, function (er) { q('#ret-pv').innerHTML = '<div class="err">' + esc(errText(er)) + '</div>'; }); }
+    });
+    el.addEventListener('click', function (e) {
+      if (e.target === el || e.target.id === 'ret-no') return el.remove();
+      if (e.target.id !== 'ret-go') return;
+      var cm = q('#ret-c').value.trim(), er = q('#ret-e'); er.style.display = 'none';
+      if (cm.length < 3) { er.textContent = 'Напишите причину возврата.'; er.style.display = 'block'; return; }
+      var d = { reason: why(), stage: why() === 'defect' ? q('#ret-sel').value : 'design', comment: cm, photo: photo };
+      ask('Вернуть заказ ' + j.id + ' на доработку: ' + (d.reason === 'defect' ? 'ошибка этапа «' + ((o.stages || {})[d.stage] || d.stage) + '»' : 'изменение от заказчика') + '?', function () {
+        var b = q('#ret-go'); if (b) b.disabled = true;
+        o.send(d).then(function () { el.remove(); }, function (x) { if (b) b.disabled = false; er.textContent = errText(x); er.style.display = 'block'; });
+      }, { yes: 'Да, вернуть' });
+    });
+    document.body.appendChild(el);
+  }
+  window.DOMUS = { retForm: retForm, shrink: shrinkSmall, notify: notify, ask: ask, S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf };
   function boot() {
     upInit(); loadChlog(); setTimeout(prefetchModules, 600);
     if (/^#cab\b/.test(location.hash)) setTimeout(function () { openLazy('DOMUSSTAFF', 'staff.js'); }, 400);   // ссылка из Telegram-уведомления

@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия v1.0.4 — три темы: изумрудная (по умолчанию), светлая чертёжная, тёмная ночная */
+/* DOMUS • Мебельная студия v1.0.5 — три темы: изумрудная (по умолчанию), светлая чертёжная, тёмная ночная */
 :root,:root[data-theme=emerald]{--bg:#285146;--card:#2f5d51;--ink:#f6efd8;--mut:#b9cfc4;--line:#3f7062;--pri:#8f6d1a;--pri2:#b8912f;--pt:#ecd18a;--acc:#25837a;--green:#1fa855;--gold:#e3c066;--red:#e5384f;--tint:#3a6a5c;--tint-ink:#f6efd8;--glow:rgba(227,192,102,.3);--shadow:0 6px 20px rgba(0,0,0,.28);--hdr-bg:#385c50;--hdr-ink:#ecd18a;--logo-bg:#385c50}
 :root[data-theme=light]{--bg:#eeeeec;--card:#fff;--ink:#1d1d1f;--mut:#6a6a6e;--line:#d6d6d3;--pri:#2b2b2e;--pri2:#4a4a4f;--pt:#2b2b2e;--acc:#555a60;--green:#1a7f45;--gold:#8a6d1d;--red:#c62828;--tint:#e1e1de;--tint-ink:#1d1d1f;--glow:rgba(0,0,0,.18);--shadow:0 4px 16px rgba(0,0,0,.08);--hdr-bg:#e6e6e6;--hdr-ink:#1d1d1f;--logo-bg:#e6e6e6}
 :root[data-theme=dark]{--bg:#161616;--card:#232325;--ink:#f4f4f4;--mut:#a9a9ad;--line:#3a3a3d;--pri:#e8e8e8;--pri2:#bdbdbd;--pt:#ffffff;--acc:#8d9399;--green:#2fbf6b;--gold:#e3c066;--red:#ff6b6b;--tint:#333336;--tint-ink:#fff;--glow:rgba(255,255,255,.25);--shadow:0 6px 20px rgba(0,0,0,.5);--hdr-bg:#333333;--hdr-ink:#fff;--logo-bg:#333333}
@@ -330,3 +330,18 @@ html.ctor-open{overflow:hidden}
 .acc-b{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}.acc.open .acc-b{grid-template-rows:1fr}
 .acc-in{overflow:hidden;min-height:0;padding:0 12px}.acc.open .acc-in{padding:0 12px 12px}
 .boot-ov{position:fixed;inset:0;z-index:150;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:17px}
+
+/* v1.0.5: возвраты, плашки, бухгалтерия в этапах, аккордеон хозяйки */
+.ret-box{max-height:90vh;overflow:auto}
+.ret-r{display:flex;align-items:flex-start;gap:8px;margin:8px 0;text-align:left}
+.ret-r input{width:20px;height:20px;flex:0 0 20px;margin:2px 0 0}
+.ret-r span{flex:1;min-width:0}
+.ret-box textarea,.ret-box select{width:100%}
+.plate{border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:600;text-align:left}
+.plate.warn{background:#fdecec;color:#b3261e;border:1px solid #e5484d}
+.plate.ok{background:#e8f6ee;color:#1f7a4d;border:1px solid #2f9e63}
+.plate.pay{background:#fff6dc;color:#7a5b00;border:1px solid #e3a400}
+:root[data-theme=dark] .plate.warn{background:#3a1b1b;color:#ff9a94}:root[data-theme=dark] .plate.ok{background:#17301f;color:#7fdca6}:root[data-theme=dark] .plate.pay{background:#3a3010;color:#f2cf62}
+.pay-box input{width:100%}
+.btn.ret{background:transparent;border:1px solid #e5484d;color:#e5484d}
+.acc-h .acc-sum{font-size:13px}

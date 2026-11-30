@@ -1,11 +1,11 @@
-/* DOMUS • Мебельная студия — кабинет сотрудника v1.0.4.
+/* DOMUS • Мебельная студия — кабинет сотрудника v1.0.5.
    Вход по личному паролю, обязательное соглашение о конфиденциальности, пул заказов 🔴→🟡→🟢,
    бухгалтерия для роли с правом на кассу, уведомления со звуком — только для авторизованной команды. */
 (function () {
   'use strict';
   var H = window.DOMUS; if (!H) return;
   var esc = H.esc, ST = null, root = null, POLL = null, JOBS = null, MONEY = null, TAB = 'jobs', PER = 'month', SINCE = 0, AC = null;
-  var STG = { measure: '📐 Замер', design: '🎨 Дизайн', install: '🛠 Сборка / Монтаж' };
+  
   var DST = [['maybe', '🤔 Возможный заказ'], ['pre', '📝 Предзаказ (Замер/Проект)'], ['work', '🛠️ В работе (Аванс внесён)'], ['sold', '✅ Продано (Оплачено)']];
   var STX = { stf_auth: 'Сессия закончилась — войдите снова. Уведомления в Telegram продолжат приходить.', stf_bad: 'Пароль не подошёл.', need_nda: 'Сначала подтвердите соглашение о конфиденциальности.', no_access: 'Нет доступа к этому разделу.', job_taken: 'Этот заказ уже взял другой сотрудник.', no_job: 'Заказ не найден.', need_photo: 'Приложите фото этапа — без него этап не завершить.', too_many: 'Слишком много попыток. Подождите минуту.' };
   function etx(e) { return STX[e && e.code] || H.errText(e); }
@@ -52,7 +52,7 @@
       keep(); TAB = (ST.role.stages && ST.role.stages.length) || +ST.role.deals ? 'jobs' : (+ST.role.money ? 'money' : 'set'); draw(); startPoll();
     }, function (e) { loginUI(etx(e)); });
   }
-  function resume() {   // v1.0.4: сначала localStorage — кабинет открывается сразу, сеть проверяет сессию уже в фоне
+  function resume() {   // v1.0.5: сначала localStorage — кабинет открывается сразу, сеть проверяет сессию уже в фоне
     var v = sload(); ST = { t: v.t, me: v.me, role: v.role };
     TAB = (ST.role.stages && ST.role.stages.length) || +ST.role.deals ? 'jobs' : (+ST.role.money ? 'money' : 'set'); draw(); startPoll();
     call('staff_me').then(function (r) { ST.me = r.me; ST.role = r.role; if (r.needNda) { ST.nda = r.nda; stopPoll(); return ndaUI(); } keep(); }, function (e) { if (!(e && e.code === 'stf_auth')) toast('Нет связи — кабинет открыт из сохранённого входа.'); });
@@ -71,15 +71,32 @@
     call('staff_jobs').then(function (r) { JOBS = r; jobsDraw(); }, function (e) { if (m) m.innerHTML = '<div class="err">' + esc(etx(e)) + '</div>'; });
   }
   function times(j, st) { var l = j.log[st] || {}; return (l.take ? '⏱ отклик ' + dur(l.take - l.pool) : '⏳ ждёт ' + dur(JOBS.now - l.pool)) + (l.done ? ' · выполнение ' + dur(l.done - l.take) : ''); }
+  function plates(j) {
+    return (j.ret && j.ret.stage === j.stage ? '<div class="plate warn">⚠️ Возврат / Переделка' + (j.ret.type === 'defect' ? '' : ' (изменение от заказчика)') + ': ' + esc(j.ret.comment) + '</div>' : '') +
+      (j.ret && j.ret.type === 'change' && j.stage === 'design' ? '' : '') + (j.fixed && j.fixNote ? '<div class="plate ok">' + esc(j.fixNote) + '</div>' : '');
+  }
+  function payBox(j, st) {
+    var p = j.pay || { total: 0, paid: 0, due: 0 };
+    return '<div class="box pay-box"><div class="plate pay">' + (st === 'prepay' ? '💳 Ждёт предоплаты / задатка' : '💰 Ждёт окончательного расчёта') + (j.paid100 && st === 'final' ? ' · оплачено 100%' : '') + '</div>' +
+      '<div class="muted">Сумма заказа: ' + mny(p.total) + ' · внесено: ' + mny(p.paid) + ' · остаток: ' + mny(p.due) + '</div>' +
+      (p.total ? '' : '<label>Сумма заказа, ₸<input id="pt-' + esc(j.id) + '" inputmode="numeric" maxlength="12"></label>') +
+      '<label>' + (st === 'prepay' ? 'Сумма аванса, ₸' : 'Остаток к оплате, ₸') + '<input id="pa-' + esc(j.id) + '" inputmode="numeric" maxlength="12" value="' + (st === 'final' && p.due ? p.due : '') + '"></label>' +
+      '<div id="pe-' + esc(j.id) + '"></div>' +
+      (st === 'prepay' ? '<button class="btn pri" data-s="pay" data-m="adv" data-id="' + esc(j.id) + '">✅ Предоплата получена — в Цех!</button><button class="btn" data-s="pay" data-m="full" data-id="' + esc(j.id) + '">💯 Оплачено 100%</button>' : '<button class="btn pri" data-s="pay" data-m="close" data-id="' + esc(j.id) + '">🎉 Оплачено и закрыто</button>') + '</div>';
+  }
   function jcard(j, kind) {
-    var st = kind !== 'done' ? j.stage : (Object.keys(j.log).filter(function (k) { return j.log[k] && j.log[k].by === ST.me.id; }).pop() || j.stage);
-    return '<div class="box stf-job"><b>' + (j.st === 'red' ? '🔴' : j.st === 'yellow' ? '🟡' : '🟢') + ' ' + esc(j.id) + ' · ' + esc(j.client || '—') + '</b>' + (j.phone ? ' · <a href="https://wa.me/' + esc(j.phone) + '" target="_blank" rel="noopener">+' + esc(j.phone) + '</a>' : '') + '<div class="muted pre">' + esc(String(j.summary || '').slice(0, 500)) + '</div>' + (j.stage === 'workshop' && j.st === 'red' ? '<div><b>🔴 Свободно / ждёт распила</b></div>' : '') + '<div class="muted">' + esc(JOBS.stages[st] || st) + ': ' + times(j, st) + '</div>' +
-      (kind === 'free' ? '<button class="btn pri" data-s="take" data-id="' + esc(j.id) + '">✋ Беру в работу</button>' : '') +
-      (kind === 'mine' ? '<label>Фото результата (листок замера / 3D-рендер / готовая мебель)<input type="file" accept="image/*" data-s="jphoto" data-id="' + esc(j.id) + '"></label><div id="jp-' + esc(j.id) + '"></div><button class="btn wa" data-s="done" data-id="' + esc(j.id) + '">✅ Этап выполнен — передать дальше</button>' : '') + '</div>';
+    var st = kind !== 'done' ? j.stage : (Object.keys(j.log).filter(function (k) { return k.charAt(0) !== '_' && j.log[k] && j.log[k].by === ST.me.id; }).pop() || j.stage), moneyStage = (j.stage === 'prepay' || j.stage === 'final') && kind !== 'done';
+    var fixMine = kind === 'mine' && j.ret && j.ret.type === 'defect' && j.ret.stage === j.stage;
+    return '<div class="box stf-job"><b>' + (j.st === 'red' ? '🔴' : j.st === 'yellow' ? '🟡' : '🟢') + ' ' + esc(j.id) + ' · ' + esc(j.client || '—') + '</b>' + (j.phone ? ' · <a href="https://wa.me/' + esc(j.phone) + '" target="_blank" rel="noopener">+' + esc(j.phone) + '</a>' : '') + '<div class="muted pre">' + esc(String(j.summary || '').slice(0, 500)) + '</div>' + plates(j) + (j.stage === 'workshop' && j.st === 'red' ? '<div><b>🔴 Свободно / ждёт распила</b></div>' : '') + '<div class="muted">' + esc(JOBS.stages[st] || st) + ': ' + times(j, st) + '</div>' +
+      (kind === 'free' && moneyStage && JOBS.role.money ? payBox(j, j.stage) : '') +
+      (kind === 'free' && !moneyStage ? '<button class="btn pri" data-s="take" data-id="' + esc(j.id) + '">✋ Беру в работу</button>' : '') +
+      (fixMine ? '<label>Что исправлено (по желанию)<input id="fx-' + esc(j.id) + '" maxlength="200"></label><button class="btn wa" data-s="fixed" data-id="' + esc(j.id) + '">✅ Исправлено — вернуть в работу</button>' : '') +
+      (kind === 'mine' && !fixMine && !moneyStage ? '<label>Фото результата (листок замера / 3D-рендер / готовая мебель)<input type="file" accept="image/*" data-s="jphoto" data-id="' + esc(j.id) + '"></label><div id="jp-' + esc(j.id) + '"></div><button class="btn wa" data-s="done" data-id="' + esc(j.id) + '">✅ Этап выполнен — передать дальше</button>' : '') +
+      (kind !== 'done' ? '<button class="btn ret" data-s="ret" data-id="' + esc(j.id) + '">↩️ Вернуть / Доработка</button>' : '') + '</div>';
   }
   function jobsDraw() {
     var m = $('#sf-main'); if (!m || TAB !== 'jobs') return; var r = JOBS;
-    m.innerHTML = '<p class="muted">🔴 свободно · 🟡 в работе · 🟢 сдано. Свободный заказ может взять только один сотрудник роли — первый нажавший.</p><button class="chip" data-s="refresh">🔄 Обновить</button>' +
+    m.innerHTML = '<p class="muted">🔴 свободно · 🟡 в работе · 🟢 сдано. Свободный заказ может взять только один сотрудник должности — первый нажавший.</p><button class="chip" data-s="refresh">🔄 Обновить</button>' +
       '<h3>🔴 Свободные (' + r.free.length + ')</h3>' + (r.free.length ? r.free.map(function (j) { return jcard(j, 'free'); }).join('') : '<p class="muted">Свободных заказов нет.</p>') +
       '<h3>🟡 Мои в работе (' + r.mine.length + ')</h3>' + (r.mine.length ? r.mine.map(function (j) { return jcard(j, 'mine'); }).join('') : '<p class="muted">Вы пока ничего не взяли.</p>') +
       '<h3>🟢 Мои выполненные</h3>' + (r.done.length ? r.done.map(function (j) { return jcard(j, 'done'); }).join('') : '<p class="muted">Пока пусто.</p>');
@@ -97,7 +114,16 @@
     var id = b.getAttribute('data-id'); if (!PH[id]) return toast(STX.need_photo); b.disabled = true;
     call('staff_done', { id: id, photo: PH[id] }).then(function () { delete PH[id]; JOBS = null; toast('✅ Этап сдан, заказ ушёл дальше'); jobsLoad(); }, function (e) { b.disabled = false; toast(etx(e)); });
   }
-  /* --- бухгалтерия и касса (только роль с правом) --- */
+  function payJob(b) {
+    var id = b.getAttribute('data-id'), m = b.getAttribute('data-m'), a = $('#pa-' + id), tt = $('#pt-' + id), er = $('#pe-' + id); b.disabled = true; if (er) er.innerHTML = '';
+    call('staff_pay', { id: id, mode: m, amount: a ? a.value : '', total: tt ? tt.value : '' }).then(function () { JOBS = null; toast(m === 'close' ? '🎉 Заказ оплачен и закрыт' : '✅ Оплата внесена — заказ ушёл дальше'); jobsLoad(); }, function (e) { b.disabled = false; if (er) er.innerHTML = '<div class="err">' + esc(e && e.code === 'not_paid' ? 'Не хватает ' + mny(e.left) + ' до суммы заказа — внесите остаток.' : etx(e)) + '</div>'; });
+  }
+  function fixJob(b) { var id = b.getAttribute('data-id'), f = $('#fx-' + id); b.disabled = true; call('staff_fixed', { id: id, note: f ? f.value : '' }).then(function () { JOBS = null; toast('✅ Исправлено — заказ вернулся в работу'); jobsLoad(); }, function (e) { b.disabled = false; toast(etx(e)); }); }
+  function retJob(b) {
+    var id = b.getAttribute('data-id'), all = JOBS.free.concat(JOBS.mine), j = all.filter(function (x) { return x.id === id; })[0]; if (!j) return;
+    H.retForm({ job: j, chain: JOBS.chain, stages: JOBS.stages, send: function (d) { return call('staff_return', Object.assign({ id: id }, d)).then(function () { JOBS = null; toast('↩️ Заказ возвращён на доработку'); jobsLoad(); }); } });
+  }
+  /* --- бухгалтерия и касса (только должность с правом) --- */
   function moneyLoad() { var m = $('#sf-main'); m.innerHTML = '<p class="muted">⏳ Загружаю…</p>'; call('staff_money').then(function (r) { MONEY = r; moneyDraw(); }, function (e) { m.innerHTML = '<div class="err">' + esc(etx(e)) + '</div>'; }); }
   function moneyDraw() {
     var r = MONEY, m = $('#sf-main'), sm = r.summary[PER] || r.summary.month; if (!m || TAB !== 'money') return;
@@ -118,7 +144,7 @@
   /* --- обновления для команды и уведомления --- */
   function permTxt() { return !('Notification' in window) ? 'не поддерживается этим браузером' : Notification.permission === 'granted' ? 'включены' : Notification.permission === 'denied' ? 'запрещены в настройках браузера' : 'ещё не включены'; }
   function setDraw() {
-    var m = $('#sf-main'); m.innerHTML = '<div class="box"><h3>🔔 Уведомления о заказах</h3><p class="muted">Только для команды. Звук и баннер с иконкой DOMUS приходят о новых заказах и смене этапов вашей роли. Посетителям сайта уведомления не показываются и не запрашиваются.</p><p>Статус на этом устройстве: <b>' + permTxt() + '</b></p><button class="btn pri" data-s="perm">🔔 Включить уведомления на этом устройстве</button><button class="btn" data-s="test">🔊 Проверить звук и баннер</button><button class="btn" data-s="tgtest">📨 Проверить Telegram</button>' +
+    var m = $('#sf-main'); m.innerHTML = '<div class="box"><h3>🔔 Уведомления о заказах</h3><p class="muted">Только для команды. Звук и баннер с иконкой DOMUS приходят о новых заказах и смене этапов вашей должности. Посетителям сайта уведомления не показываются и не запрашиваются.</p><p>Статус на этом устройстве: <b>' + permTxt() + '</b></p><button class="btn pri" data-s="perm">🔔 Включить уведомления на этом устройстве</button><button class="btn" data-s="test">🔊 Проверить звук и баннер</button><button class="btn" data-s="tgtest">📨 Проверить Telegram</button>' +
       '<label class="ctor-cons"><input type="checkbox" id="q-on"' + (ST.me.quiet !== false ? ' checked' : '') + ' data-s="quiet"><span>🌙 Ночной тихий режим 22:00–08:00 (без звука и без дубля в Telegram)</span></label>' +
       '<p class="muted">Дубль в Telegram приходит, если хозяйка указала ваш Telegram ID — он работает и когда сессия входа закончилась. Баннер и звук в приложении работают, пока приложение открыто и вы вошли.</p></div>';
   }
@@ -155,6 +181,9 @@
     if (s === 'refresh') { JOBS = null; return jobsLoad(); }
     if (s === 'take') return takeJob(t);
     if (s === 'done') return doneJob(t);
+    if (s === 'pay') return payJob(t);
+    if (s === 'fixed') return fixJob(t);
+    if (s === 'ret') return retJob(t);
     if (s === 'per') { PER = t.getAttribute('data-p'); return moneyDraw(); }
     if (s === 'dst') return setStatus(t);
     if (s === 'expadd') { var tt = $('#ex-t').value, a = $('#ex-a').value; t.disabled = true; return call('staff_dealSave', { kind: 'expense', status: '', item: tt, total: a }).then(function () { moneyLoad(); toast('✅ Расход записан'); }, function (er) { t.disabled = false; toast(etx(er)); }); }
