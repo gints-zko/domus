@@ -33,7 +33,7 @@
       "type": "image/png"
     }
   ],
-  "version": "domus_mebel_v1.0.5",
+  "version": "domus_mebel_v1.0.6",
   "id": "./index.html",
   "display_override": [
     "standalone",

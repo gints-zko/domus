@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — «Режим администратора» v1.0.5 (модуль admin.js).
+/* DOMUS • Мебельная студия — «Режим администратора» v1.0.6 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль хозяйки здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -46,14 +46,14 @@
     document.body.appendChild(root); document.body.style.overflow = 'hidden';
     swipeInit(); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
   }
-  function modal(html) { var m = $('.adm-modal'); m.innerHTML = '<div class="adm-sheet">' + html + '</div>'; m.className = 'adm-modal on'; m.scrollTop = 0; H.hydrate(); }
+  function modal(html) { var m = $('.adm-modal'); m.innerHTML = '<div class="adm-sheet"><button class="chip adm-mback" data-a="mclose">← Назад</button>' + html + '</div>'; m.className = 'adm-modal on'; m.scrollTop = 0; H.hydrate(); }
   function closeModal() { var m = $('.adm-modal'); m.className = 'adm-modal'; m.innerHTML = ''; }
 
   /* ---------- вход ---------- */
   function open() {
     shell();
     var sv = sload(), tk = sv && sv.t;
-    if (tk) {   // v1.0.5: сессия есть и срок не вышел — открываем админку сразу, без окна пароля и без ожидания сети
+    if (tk) {   // v1.0.6: сессия есть и срок не вышел — открываем админку сразу, без окна пароля и без ожидания сети
       A = { t: tk, path: [], view: 'floors', q: '', flt: 'all', hide: false, stock: null }; S.admT = tk;
       $('.adm-main').innerHTML = '<p class="muted" style="padding:24px;text-align:center">⏳ Открываю админку…</p>'; startOwnerPoll();
       return refresh().catch(resumeFail);
@@ -80,7 +80,7 @@
   }
   function refresh() {
     return call('adm_state').then(function (r) {
-      A.shop = r.shop; A.dirty = r.dirty; A.deficit = r.deficit || []; A.nextSet = r.next_set; A.nextPhoto = r.next_photo; A.stockN = r.stock_n; A.pubAt = r.pub_at;
+      A.shop = r.shop; A.dirty = r.dirty; A.deficit = r.deficit || []; A.nextSet = r.next_set; A.nextPhoto = r.next_photo; A.stockN = r.stock_n; A.blanks = r.blanks || 0; A.pubAt = r.pub_at;
       if (!A.shown) { A.shown = true; A.hide = false; }
       draw();
     });
@@ -98,12 +98,13 @@
   /* ---------- отрисовка ---------- */
   function draw() {
     if (!root || !A || !A.shop) return;
+    if (A.view !== A.cv) { A.pv = A.cv; A.cv = A.view; }   // запоминаем предыдущий экран для «← Назад»
     var dirty = A.dirty > 0;
     $('.adm-top').innerHTML = '<div class="adm-bar1"><button class="chip adm-menu" data-a="drawer" aria-label="Открыть меню админа">☰ Меню админа' + (dirty ? '<i class="adm-dot" title="Есть неопубликованные правки"></i>' : '') + '</button><b class="adm-title">🛠️ Админка</b><button class="chip" data-a="exit">✕ Закрыть</button></div>';
-    $('.adm-back').innerHTML = A.view !== 'floors' ? '<div class="adm-crumbs"><button class="chip" data-a="floors">🏠 К витрине</button></div>' : '';
+    $('.adm-back').innerHTML = A.view !== 'floors' ? '<div class="adm-crumbs"><button class="chip" data-a="aback">← Назад</button><button class="chip" data-a="floors">🏠 К витрине</button></div>' : '';
     drawDrawer();
     drawBanner();
-    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'afilters') drawFilters(); else if (A.view === 'atexts') drawTexts(); else if (A.view === 'adeals') drawDeals(); else if (A.view === 'ajobs') drawJobs(); else if (A.view === 'astaff') drawStaff(); else if (A.view === 'acprice') drawCPrice(); else if (A.view === 'anotif') drawNotif(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else drawFloors();
+    if (A.view === 'ablanks') drawBlanks(); else if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'afilters') drawFilters(); else if (A.view === 'atexts') drawTexts(); else if (A.view === 'adeals') drawDeals(); else if (A.view === 'ajobs') drawJobs(); else if (A.view === 'astaff') drawStaff(); else if (A.view === 'acprice') drawCPrice(); else if (A.view === 'anotif') drawNotif(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else drawFloors();
     H.hydrate();
   }
 
@@ -117,7 +118,7 @@
       '<div class="adm-dr-st' + (dirty ? ' dirty' : '') + '">' + (dirty ? '⏳ Есть неопубликованные правки (' + A.dirty + ')' : '✅ Всё опубликовано') + '</div>' +
       '<button class="btn pri' + (dirty ? '' : ' soft') + '" data-a="publish">🚀 Опубликовать изменения</button>' +
       '<div class="adm-dr-sec">Рабочие разделы</div>' +
-      it('stock', '📒 Книга учёта') + it('astats', '📊 Статистика') + it('agame', '🎁 Настройка игры') + it('catalog', '🗂️ Управление каталогом') + it('anews', '🛠️ Обновления админки') + it('ajobs', '📋 Сделки (Воронка заказов)') + it('adeals', '💰 Бухгалтерия и Касса') + it('astaff', '👥 Сотрудники и должности') + it('acprice', '🧩 Цены конструктора') + it('anotif', '🔔 Уведомления') + it('afilters', '🎛 Фильтры витрины') + it('atexts', '📝 Тексты витрины и памятки') +
+      it('ablanks', '🖼️ Склад фото / Заготовки' + (A.blanks ? '<span class="adm-cnt">' + A.blanks + '</span>' : '')) + it('stock', '📒 Книга учёта') + it('astats', '📊 Статистика') + it('agame', '🎁 Настройка игры') + it('catalog', '🗂️ Управление каталогом') + it('anews', '🛠️ Обновления админки') + it('ajobs', '📋 Сделки (Воронка заказов)') + it('adeals', '💰 Бухгалтерия и Касса') + it('astaff', '👥 Сотрудники и должности') + it('acprice', '🧩 Цены конструктора') + it('anotif', '🔔 Уведомления') + it('afilters', '🎛 Фильтры витрины') + it('atexts', '📝 Тексты витрины и памятки') +
       '<div class="adm-dr-bot"><button class="btn" data-a="draftmenu">🧹 Очистить черновики</button><button class="btn" data-a="logout">🚪 Выйти</button></div>';
     root.classList.toggle('adm-dr-on', DRW);
   }
@@ -149,7 +150,7 @@
   }
   function drawFloors() {
     var id = cur(), c = id && cat(id), h = '';
-    h += '<div class="adm-crumbs"><button class="chip" data-a="goto" data-i="-1">🏠 1-й этаж</button>' + A.path.map(function (p, i) { var x = cat(p); return '<button class="chip" data-a="goto" data-i="' + i + '">' + (i + 2) + '-й: ' + esc(x ? x.title : '?') + '</button>'; }).join('') + '</div>';
+    h += '<div class="adm-crumbs">' + (A.path.length ? '<button class="chip" data-a="aback">← Назад</button>' : '') + '<button class="chip" data-a="goto" data-i="-1">🏠 1-й этаж</button>' + A.path.map(function (p, i) { var x = cat(p); return '<button class="chip" data-a="goto" data-i="' + i + '">' + (i + 2) + '-й: ' + esc(x ? x.title : '?') + '</button>'; }).join('') + '</div>';
     h += '<h2>' + (c ? esc(c.emoji + ' ' + c.title) : '🪑 Суперплитки (1-й этаж)') + '</h2><p class="muted">Нажмите на плитку: измените фото и название, затем войдёте на этаж ниже.</p>';
     var ks = kids(id);
     h += '<div class="tiles adm-tiles">' + ks.map(function (k) {
@@ -201,7 +202,7 @@
     modal('<h2>' + (isNew ? (parent ? '➕ Новая подкатегория' : '➕ Новая суперплитка') : '✏️ Плитка') + '</h2>' +
       '<div class="adm-tp" id="adm-tpv">' + tilePrev() + '</div><label class="btn" for="adm-file">📷 ' + (e.cover ? 'Заменить фото' : 'Добавить фото') + '</label><input id="adm-file" type="file" accept="image/*" hidden>' +
       (e.cover ? '<button class="btn" data-a="tphx">🗑 Убрать фото</button>' : '') +
-      '<label>Название</label><input id="ed-title" maxlength="50" value="' + esc(k ? k.title : '') + '" placeholder="Например: Для девочек">' +
+      '<label>Название</label><input id="ed-title" maxlength="50" value="' + esc(k ? k.title : '') + '" placeholder="Например: Угловые кухни">' +
       '<label>Эмодзи (если нет фото)</label><input id="ed-emoji" maxlength="4" value="' + esc(k ? k.emoji : '🪑') + '">' +
       (isNew ? '' : '<div class="adm-row"><button class="chip" data-a="tvis">' + (e.hidden ? '👁️ Показать на сайте' : '🙈 Скрыть с сайта') + '</button>' + '<button class="chip" data-a="tmove" data-d="-1"' + (idx > 0 ? '' : ' disabled') + '>⬅️ Раньше</button><button class="chip" data-a="tmove" data-d="1"' + (idx >= 0 && idx < sib.length - 1 ? '' : ' disabled') + '>➡️ Позже</button></div>') +
       '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="tsave">💾 ' + (isNew ? 'Создать и войти' : 'Сохранить и войти на этаж') + '</button>' +
@@ -220,16 +221,17 @@
 
   /* ---------- редактор набора ---------- */
   function ensureStock() { return A.stock ? Promise.resolve() : call('adm_stock').then(function (r) { A.stock = r.items; }); }
-  function setEditor(id, isNew) {
+  function setEditor(id, isNew, pre) {
     var p = id ? A.shop.products.filter(function (x) { return x.id === id; })[0] : null;
     A.ed = { kind: 'set', nid: rnd(), id: id || '', category: p ? p.category : cur(), photos: p ? p.photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid || '' }; }) : [], colors: p ? p.colors.slice() : [], facade: p ? (p.facade || []).slice() : [], hardware: p ? (p.hardware || []).slice() : [], style: p ? (p.style || []).slice() : [], shape: p ? (p.shape || []).slice() : [], parts: p ? p.parts.slice() : [], hidden: p ? !!p.hidden : false, hit: p ? !!p.hit : false, p: p, up: 0 };
+    if (pre) { A.ed.photos = pre.photos; A.ed.blankIds = pre.ids; A.ed.pcap = pre.cap || ''; A.ed.category = ''; }
     ensureStock().then(function () { setForm(); }, function (e) { toast(msg(e)); });
   }
   function qtyOf(id) { var r = (A.stock || []).filter(function (x) { return x[0] === id; })[0]; return r ? r : null; }
   function setForm() {
     var e = A.ed, p = e.p;
     modal('<h2>' + (p ? '✏️ ' + esc(p.title) : '➕ Новое изделие') + '</h2>' + (p ? '' : '<p class="muted">Название присвоится само: «Изделие №' + A.nextSet + '». Номера идут только вперёд.</p>') +
-      '<label>Фото (с телефона)</label><div id="ed-photos"></div><label class="btn" for="adm-file">📷 Добавить фото</label><input id="adm-file" type="file" accept="image/*" multiple hidden>' +
+      (p ? '' : '<label>Название изделия</label><input id="ed-ptitle" maxlength="80" placeholder="Изделие №' + A.nextSet + '" value="' + esc(e.pcap || '') + '"><label>Раздел / подраздел</label><select id="ed-catsel">' + catOpts(e.category) + '</select>') + '<label>Фото (с телефона)</label><div id="ed-photos"></div><label class="btn" for="adm-file">📷 Добавить фото</label><input id="adm-file" type="file" accept="image/*" multiple hidden>' +
       '<label>Описание</label><textarea id="ed-desc" placeholder="Коротко: что за изделие, стиль, особенности">' + esc(p ? p.description : '') + '</textarea>' +
       '<label>Габариты / размеры</label><input id="ed-size" maxlength="120" placeholder="например: 2400 × 600 × 2100 мм" value="' + esc(p ? p.size || '' : '') + '"><label>Материалы</label><input id="ed-mat" maxlength="200" placeholder="ЛДСП, МДФ-эмаль, фурнитура Blum" value="' + esc(p ? p.materials || '' : '') + '"><label>Срок изготовления</label><input id="ed-term" maxlength="60" placeholder="например: 14–21 день" value="' + esc(p ? p.term || '' : '') + '"><label>Состав / комплектация (каждая позиция с новой строки)</label><textarea id="ed-comp" placeholder="Корпус — ЛДСП 16 мм\nФасады — МДФ-эмаль\nДоставка и монтаж">' + esc(p ? p.compound || '' : '') + '</textarea>' +
       '<div class="adm-two"><div><label>Цена, ₸</label><input id="ed-base" type="number" inputmode="numeric" min="0" value="' + (p ? p.base : '') + '"></div><div><label>Скидка, %</label><input id="ed-disc" type="number" inputmode="numeric" min="0" max="90" value="' + (p ? p.discount : 0) + '"></div></div><div id="ed-final" class="muted"></div>' +
@@ -263,15 +265,24 @@
     var res = findStock(q).filter(function (r) { return A.ed.parts.indexOf(r[0]) < 0; }).slice(0, 8);
     el.innerHTML = res.length ? res.map(function (r) { return '<button class="adm-pr" data-a="padd" data-id="' + esc(r[0]) + '"><span>' + esc(r[1]) + '</span><b class="' + (r[2] === 0 ? 'red' : '') + '">' + r[2] + ' шт</b></button>'; }).join('') : '<p class="muted">Не найдено в Книге учёта.</p>';
   }
+  function catOpts(sel) {
+    var all = cats(), by = {}; all.forEach(function (c) { by[c.id] = c; });
+    function lab(c) { var a = [c.emoji + ' ' + c.title], q = c, n = 0; while (q.parent && by[q.parent] && n++ < 8) { q = by[q.parent]; a.unshift(q.title); } return a.join(' › '); }
+    return '<option value="">— выберите раздел —</option>' + all.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(lab(c)) + '</option>'; }).join('');
+  }
   function setPayload(over) {
-    var e = A.ed, f = { id: e.id || undefined, category: e.category, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, compound: $('#ed-comp').value, size: $('#ed-size').value, materials: $('#ed-mat').value, term: $('#ed-term').value, colors: e.colors, facade: e.facade, hardware: e.hardware, style: e.style, shape: e.shape, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit };
+    var e = A.ed, f = { id: e.id || undefined, category: ($('#ed-catsel') && $('#ed-catsel').value) || e.category, title: $('#ed-ptitle') ? $('#ed-ptitle').value.trim() : undefined, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, compound: $('#ed-comp').value, size: $('#ed-size').value, materials: $('#ed-mat').value, term: $('#ed-term').value, colors: e.colors, facade: e.facade, hardware: e.hardware, style: e.style, shape: e.shape, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit };
     return Object.assign(f, over || {});
   }
   function setSave() {
     var e = A.ed, er = $('#ed-err');
     if (e.up) { er.textContent = 'Дождитесь окончания загрузки фото.'; return; }
+    if (!e.p && !(($('#ed-catsel') || {}).value || e.category)) { er.textContent = 'Выберите раздел или подраздел.'; return; }
     var b = $('#ed-save'); if (e.busy) return; e.busy = 1; lock(b); er.textContent = '';
     call('adm_prodSave', setPayload()).then(function (r) {
+      if (e.blankIds && e.blankIds.length) return call('adm_blankDel', { ids: e.blankIds }).then(function (x) { A.blanks = x.count; A.bl = (A.bl || []).filter(function (y) { return e.blankIds.indexOf(y.id) < 0; }); return r; }, function () { return r; });
+      return r;
+    }).then(function (r) {
       return refresh().then(function () {
         modal('<h2>✅ Сохранено</h2><p>«' + esc(r.title) + '» записан в черновик.' + (e.hidden ? ' Набор скрыт с сайта.' : '') + '</p><p class="muted">Чтобы покупатели увидели изменения, нажмите «✅ Опубликовать изменения».</p>' +
           '<button class="btn pri" data-a="newset">➕ Создать ещё один набор</button><button class="btn" data-a="mclose">Закрыть</button>');
@@ -511,6 +522,8 @@
   }
   /* v1.0.3: единое правило — удаление, сброс и блокировка только через окно «Да, подтвердить / Отмена» */
   var CONF = {
+    bdel: function () { return { text: 'Удалить этот снимок со склада заготовок? Вернуть его будет нельзя.' }; },
+    bseldel: function () { var n = Object.keys(A.bsel || {}).length; return { text: 'Удалить выбранные снимки (' + n + ') со склада заготовок? Вернуть их будет нельзя.' }; },
     tdel: function () { return { text: 'Удалить плитку «' + ($('#ed-title') ? $('#ed-title').value : '') + '»? Изменение попадёт в черновик и станет видно покупателям после публикации.' }; },
     stdel: function () { return { text: 'Удалить позицию из Книги учёта? Она отвяжется от наборов.' }; },
     asreset: function () { return { text: 'Начать новый период отсчёта? Цифры станут нулевыми, а вся история в таблице сохранится.' }; },
@@ -877,6 +890,26 @@
     EXT.retry = function () { $('.adm-main').innerHTML = '<p class="muted" style="padding:24px;text-align:center">⏳ Подключаюсь…</p>'; refresh().catch(resumeFail); };
   EXT.relogin = function () { H.ls('adm_sess', null); S.admT = ''; loginUI(); };
   EXT.acc = function (t) { var id = t.getAttribute('data-id'), box = t.closest('.acc'); A.acc = A.acc || {}; A.acc[id] = !A.acc[id]; box.classList.toggle('open', !!A.acc[id]); t.setAttribute('aria-expanded', A.acc[id] ? 'true' : 'false'); var ar = t.querySelector('.acc-ar'); if (ar) ar.textContent = A.acc[id] ? '▲' : '▼'; };
+  /* ---------- 🖼️ Склад фото / Заготовки (фото из Telegram-канала без подписи) ---------- */
+  function drawBlanks() {
+    var el = $('.adm-main'), L = A.bl, n = Object.keys(A.bsel || {}).length;
+    if (!L) { el.innerHTML = '<h2>🖼️ Склад фото / Заготовки</h2><p class="muted">⏳ Загружаю…</p>'; call('adm_blanks').then(function (r) { A.bl = r.items; A.blanks = r.count; A.bsel = A.bsel || {}; if (A.view === 'ablanks') draw(); }).catch(function (x) { el.innerHTML = '<h2>🖼️ Склад фото / Заготовки</h2><div class="adm-err">' + esc(msg(x)) + '</div>'; }); return; }
+    el.innerHTML = '<h2>🖼️ Склад фото / Заготовки</h2><p class="muted">Сюда попадают фото из Telegram-канала без подписи. На витрину они не выходят. Отметьте снимки одного изделия и нажмите «✨ Собрать в одно изделие». Подпись «Название | Цена | Раздел» создаёт изделие сразу.</p>' +
+      (L.length ? '<div class="stk-g">' + L.map(function (x) { return '<div class="stk-i' + (A.bsel[x.id] ? ' on' : '') + '"><label><input type="checkbox" data-a="bsel" data-id="' + esc(x.id) + '"' + (A.bsel[x.id] ? ' checked' : '') + ' aria-label="Выбрать снимок"></label><button class="x" data-a="bdel" data-id="' + esc(x.id) + '" aria-label="Удалить снимок">🗑</button><div class="ph">' + thumb(x, '') + '</div><small>' + esc(fmtD(x.date)) + (x.cap ? ' · ' + esc(x.cap.slice(0, 24)) : '') + '</small></div>'; }).join('') + '</div>' : '<div class="box">Склад пуст. Пришлите фото в канал — они появятся здесь.</div>') +
+      (n ? '<div class="stk-bar"><button class="btn pri" data-a="bmake">✨ Собрать в одно изделие (' + n + ')</button><button class="btn danger" data-a="bseldel">🗑 Удалить выбранные</button></div>' : '');
+    H.hydrate();
+  }
+  function fmtD(s) { var m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d)/.exec(String(s || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4] : String(s || ''); }
+  EXT.ablanks = function () { setDrawer(false); A.view = 'ablanks'; A.bl = null; A.bsel = {}; draw(); };
+  EXT.bsel = function (t) { var id = t.getAttribute('data-id'); if (t.checked) A.bsel[id] = 1; else delete A.bsel[id]; var y = window.scrollY; drawBlanks(); };
+  EXT.bdel = function (t) { var id = t.getAttribute('data-id'); call('adm_blankDel', { ids: [id] }).then(function (r) { A.bl = A.bl.filter(function (x) { return x.id !== id; }); delete A.bsel[id]; A.blanks = r.count; drawBlanks(); drawDrawer(); }).catch(function (x) { toast(msg(x)); }); };
+  EXT.bseldel = function () { var ids = Object.keys(A.bsel); call('adm_blankDel', { ids: ids }).then(function (r) { A.bl = A.bl.filter(function (x) { return !A.bsel[x.id]; }); A.bsel = {}; A.blanks = r.count; drawBlanks(); drawDrawer(); toast('Удалено: ' + r.deleted); }).catch(function (x) { toast(msg(x)); }); };
+  EXT.bmake = function () {
+    var ids = Object.keys(A.bsel), ph = A.bl.filter(function (x) { return A.bsel[x.id]; }).slice(0, 8), cap = (ph.filter(function (x) { return x.cap; })[0] || {}).cap || '';
+    if (!ph.length) return; if (ids.length > 8) toast('В одно изделие войдут первые 8 снимков.');
+    setEditor('', true, { photos: ph.map(function (x) { return { t: x.t, f: x.f, pid: '' }; }), ids: ph.map(function (x) { return x.id; }), cap: cap.split('|')[0].trim() });
+  };
+  EXT.aback = function () { if (A.view === 'floors') { if (A.path.length) { A.path.pop(); return drawFloors(); } return; } var pv = A.pv && A.pv !== A.view ? A.pv : 'floors'; A.view = pv; A.cv = pv; draw(); };
   EXT.otsave = function (b) {
     lock(b); call('adm_ownerTrust', { trust: $('#ot-sel').value }).then(function (r) {
       unlock(b); A.sf.ownerTrust = r.ownerTrust;

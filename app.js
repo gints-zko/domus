@@ -1,8 +1,8 @@
-/* DOMUS • Мебельная студия — витрина-конструктор v1.0.5.
+/* DOMUS • Мебельная студия — витрина-конструктор v1.0.6.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v1.0.5';
+  var VER = 'v1.0.6';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
@@ -191,7 +191,7 @@
       (a.digit ? '<input class="adin" data-adv="digitVal" data-id="' + esc(id) + '" placeholder="Где нужна подсветка?" maxlength="30" value="' + esc(a.digitVal || '') + '">' : '') +
       '<label class="chk"><input type="checkbox" data-ad="text" data-id="' + esc(id) + '"' + (a.text ? ' checked' : '') + '> Индивидуальная надпись / гравировка' + pr('text') + '</label>' +
       (a.text ? '<input class="adin" data-adv="textVal" data-id="' + esc(id) + '" placeholder="Текст надписи" maxlength="60" value="' + esc(a.textVal || '') + '">' : '') +
-      '<label class="chk"><input type="checkbox" data-ad="card" data-id="' + esc(id) + '"' + (a.card ? ' checked' : '') + '> Подъём на этаж' + pr('card') + '</label>' +
+      '<label class="chk adchk"><input type="checkbox" data-ad="card" data-id="' + esc(id) + '"' + (a.card ? ' checked' : '') + '> Подъём на этаж' + pr('card') + '</label>' +
       '<label class="chk"><input type="checkbox" data-ad="bag" data-id="' + esc(id) + '"' + (a.bag ? ' checked' : '') + '> Сборка и монтаж' + pr('bag') + '</label>';
   }
   /* ---------- ссылки WhatsApp ---------- */
@@ -232,7 +232,7 @@
       (c && c.booking && bu ? '<a class="btn bk" href="' + esc(bu) + '" target="_blank" rel="noopener">📅 Забронировать дату в Онлайн-записях</a>' : '') + '</div></div>';
   }
   function gridHTML(list) {
-    if (!list.length) return '<div class="empty">🪑 Ничего не найдено.<br>Измените поиск или фильтр — или напишите нам в WhatsApp, подберём под ваш праздник!</div>';
+    if (!list.length) return '<div class="empty">🪑 Ничего не найдено. Измените поиск или фильтр — или напишите нам в WhatsApp, подберём или изготовим мебель под ваши размеры!</div>';
     return '<div class="grid v-' + vm() + '">' + list.map(function (p) { return card(p); }).join('') + '</div>';
   }
   function topHTML() {
@@ -400,14 +400,16 @@
     '📲 Приложение можно установить на экран телефона (iPhone и Android).'];
   var CHLOG = null;
   function loadChlog() { fetch('changelog.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.versions) { CHLOG = j; if (S.tab === 'more' || S.tab === 'newsview') { try { render(); } catch (e) {} } } }, function () {}); }
-  function pubList(v) { return '<h3>' + esc(v.v) + (v.date ? ' · ' + esc(v.date) : '') + '</h3><ul class="news">' + (v.public || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }
+  var STUB = 'Повысили стабильность и плавность работы каталога, ускорили загрузку разделов и исправили мелкие неточности интерфейса.';
+  function pubOf(v) { return v && v.public && v.public.length ? v.public : [STUB]; }   // для посетителей: если новинок нет — стандартная фраза
+  function pubList(v) { return '<h3>' + esc(v.v) + (v.date ? ' · ' + esc(v.date) : '') + '</h3><ul class="news">' + pubOf(v).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }
   function whatsNewHTML() {   // только список public: закрытый team посетителям не отдаётся
     if (CHLOG) return '<h2>✨ Что нового</h2><div class="box">' + CHLOG.versions.map(pubList).join('') + '</div>';
-    return '<h2>✨ Что нового в ' + VER + '</h2><div class="box"><ul class="news">' + NEWS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    return '<h2>✨ Что нового в ' + VER + '</h2><div class="box"><ul class="news">' + [STUB].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
   }
   function showNews() {
     var el = document.createElement('div'); el.className = 'lb news-lb';
-    el.innerHTML = '<div class="nbox"><h2>✨ Что нового в ' + VER + '</h2><ul class="news">' + ((CHLOG && CHLOG.versions[0] && CHLOG.versions[0].public) || NEWS).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><button class="btn pri" data-act="newsok">Понятно, спасибо!</button></div>';
+    el.innerHTML = '<div class="nbox"><h2>✨ Что нового в ' + VER + '</h2><ul class="news">' + (CHLOG && CHLOG.versions[0] ? pubOf(CHLOG.versions[0]) : [STUB]).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><button class="btn pri" data-act="newsok">Понятно, спасибо!</button></div>';
     document.body.appendChild(el);
   }
   function refreshApp() {
@@ -501,7 +503,7 @@
   function cardGrid(p) {
     var fav = S.favs.indexOf(p.id) >= 0;
     return '<div class="card cg' + (S.hl === p.id ? ' hl' : '') + '" data-card="' + esc(p.id) + '">' + phBlock(p) + '<div class="cb"><h3 data-act="detail" data-id="' + esc(p.id) + '">' + esc(p.title) + '</h3>' + priceBlock(p) +
-      '<div class="row"><button class="btn wa calcb" data-act="calc" data-id="' + esc(p.id) + '">📐 Расчёт / замер</button><button class="btn fav ico' + (fav ? ' on' : '') + '" data-act="fav" data-id="' + esc(p.id) + '" aria-label="В избранное">' + (fav ? '❤️' : '🤍') + '</button></div></div></div>';
+      '<div class="row"><button class="btn more" data-act="detail" data-id="' + esc(p.id) + '">Подробнее</button><button class="btn fav ico' + (fav ? ' on' : '') + '" data-act="fav" data-id="' + esc(p.id) + '" aria-label="В избранное">' + (fav ? '❤️' : '🤍') + '</button></div></div></div>';
   }
   function cardList(p) {
     return '<div class="card cl' + (S.hl === p.id ? ' hl' : '') + '" data-card="' + esc(p.id) + '">' + phBlock(p) + '<div class="cb"><h3>' + esc(p.title) + '</h3>' + priceBlock(p) +
@@ -511,7 +513,7 @@
   function openDetail(p) {
     if (!p) return; closeDetail(); seen(p.id);
     var el = document.createElement('div'); el.className = 'det';
-    el.innerHTML = '<div class="dbox"><button class="x" data-act="dclose" aria-label="Закрыть">✕</button>' + cardBig(p, true) + '</div>';
+    el.innerHTML = '<div class="dbox"><button class="x" data-act="dclose" aria-label="Закрыть">✕</button><button class="btn back" data-act="dclose">← Назад</button>' + cardBig(p, true) + '</div>';
     document.body.appendChild(el); hydrate();
   }
   function closeDetail() {
@@ -671,16 +673,25 @@
   }
   setInterval(function () { var t = $('#gtm'); if (t && S.game.state && S.game.state.exp) t.textContent = leftText(S.game.state.exp - Date.now()); }, 30000);
   /* ----- кнопка «⬆️ Наверх»: появляется при длинной прокрутке ----- */
-  function upInit() {
-    var b = document.createElement('button'); b.id = 'up'; b.className = 'upbtn'; b.type = 'button'; b.textContent = '⬆️'; b.setAttribute('aria-label', 'Наверх');
+  function upInit() {   // v1.0.6: «↑ Наверх» работает и на странице, и внутри прокручиваемых панелей (админка, карточка, кабинет, конструктор)
+    var b = document.createElement('button'); b.id = 'up'; b.className = 'upbtn'; b.type = 'button'; b.textContent = '↑'; b.title = 'Наверх'; b.setAttribute('aria-label', 'Наверх');
+    var tgt = null, tk = false;
     b.addEventListener('click', function () {
       var rm = false; try { rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-      try { window.scrollTo({ top: 0, behavior: rm ? 'auto' : 'smooth' }); } catch (e2) { window.scrollTo(0, 0); }
+      var o = { top: 0, behavior: rm ? 'auto' : 'smooth' };
+      try { if (tgt && tgt.isConnected) tgt.scrollTo(o); else window.scrollTo(o); } catch (e2) { if (tgt) tgt.scrollTop = 0; else window.scrollTo(0, 0); }
     });
     document.body.appendChild(b);
-    var tk = false;
-    function chk() { tk = false; b.classList.toggle('show', (window.pageYOffset || document.documentElement.scrollTop || 0) > 900 && !reelsOn()); }
-    window.addEventListener('scroll', function () { if (!tk) { tk = true; requestAnimationFrame(chk); } }, { passive: true });
+    function chk() {
+      tk = false; var el = tgt && tgt.isConnected ? tgt : null, top = el ? el.scrollTop : (window.pageYOffset || document.documentElement.scrollTop || 0), tall = el ? el.scrollHeight > el.clientHeight * 1.4 : document.documentElement.scrollHeight > window.innerHeight * 1.4;
+      b.classList.toggle('show', top > 400 && tall && !reelsOn());
+      b.style.bottom = el ? 'calc(20px + env(safe-area-inset-bottom))' : '';
+    }
+    document.addEventListener('scroll', function (e) {
+      var t = e.target, isDoc = t === document || t === document.documentElement || t === document.body;
+      if (isDoc) { if (document.getElementById('adm') || document.querySelector('.det,.ctor-lb,.adm-modal.on')) return; tgt = null; } else { if (!t.scrollHeight || t.scrollHeight <= t.clientHeight) return; tgt = t; }
+      if (!tk) { tk = true; requestAnimationFrame(chk); }
+    }, { passive: true, capture: true });
   }
   /* ---------- форма корзины ---------- */
   function readForm() {
@@ -1069,7 +1080,7 @@
     if (!silent) beep();
     try { if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') { if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(function (reg) { reg.showNotification('DOMUS', { body: txt, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'domus-job', silent: !!silent }); }); else new Notification('DOMUS', { body: txt, icon: 'icons/icon-192.png' }); } } catch (e) {}
   }
-  /* ---------- v1.0.5: общее окно «↩️ Вернуть / Доработка» (кабинет сотрудника и админка хозяйки) ---------- */
+  /* ---------- v1.0.6: общее окно «↩️ Вернуть / Доработка» (кабинет сотрудника и админка хозяйки) ---------- */
   function shrinkSmall(file) {
     return new Promise(function (res, rej) {
       var fr = new FileReader(); fr.onerror = function () { rej({ code: 'bad_photo' }); };

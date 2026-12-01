@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — кабинет сотрудника v1.0.5.
+/* DOMUS • Мебельная студия — кабинет сотрудника v1.0.6.
    Вход по личному паролю, обязательное соглашение о конфиденциальности, пул заказов 🔴→🟡→🟢,
    бухгалтерия для роли с правом на кассу, уведомления со звуком — только для авторизованной команды. */
 (function () {
@@ -26,7 +26,7 @@
   /* ---------- вход ---------- */
   function loginUI(note) {
     shell();
-    root.innerHTML = '<div class="stf-in"><div class="stf-hd"><b>👷 Кабинет сотрудника DOMUS</b><button class="chip" data-s="close">✕ Закрыть</button></div><div class="box"><p class="muted">Введите личный пароль, который выдала хозяйка студии.</p>' + (note ? '<div class="err">' + esc(note) + '</div>' : '') + pw('sf-pw') +
+    root.innerHTML = '<div class="stf-in"><div class="stf-hd"><button class="chip" data-s="close">← Назад</button><b>👷 Кабинет сотрудника DOMUS</b><button class="chip" data-s="close">✕ Закрыть</button></div><div class="box"><p class="muted">Введите личный пароль, который выдала хозяйка студии.</p>' + (note ? '<div class="err">' + esc(note) + '</div>' : '') + pw('sf-pw') +
       '<p class="muted">Срок авто-входа на этом устройстве задаёт хозяйка студии.</p><div id="sf-err"></div><button class="btn pri" data-s="login">Войти</button></div></div>';
     var i = $('#sf-pw'); if (i) i.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
   }
@@ -52,7 +52,7 @@
       keep(); TAB = (ST.role.stages && ST.role.stages.length) || +ST.role.deals ? 'jobs' : (+ST.role.money ? 'money' : 'set'); draw(); startPoll();
     }, function (e) { loginUI(etx(e)); });
   }
-  function resume() {   // v1.0.5: сначала localStorage — кабинет открывается сразу, сеть проверяет сессию уже в фоне
+  function resume() {   // v1.0.6: сначала localStorage — кабинет открывается сразу, сеть проверяет сессию уже в фоне
     var v = sload(); ST = { t: v.t, me: v.me, role: v.role };
     TAB = (ST.role.stages && ST.role.stages.length) || +ST.role.deals ? 'jobs' : (+ST.role.money ? 'money' : 'set'); draw(); startPoll();
     call('staff_me').then(function (r) { ST.me = r.me; ST.role = r.role; if (r.needNda) { ST.nda = r.nda; stopPoll(); return ndaUI(); } keep(); }, function (e) { if (!(e && e.code === 'stf_auth')) toast('Нет связи — кабинет открыт из сохранённого входа.'); });
@@ -60,7 +60,7 @@
   function draw() {
     var r = ST.role, tabs = [];
     if ((r.stages && r.stages.length) || +r.deals) tabs.push(['jobs', '📋 Сделки']); if (+r.money) tabs.push(['money', '💰 Бухгалтерия и Касса']); tabs.push(['set', '🔔 Уведомления']);
-    root.innerHTML = '<div class="stf-in"><div class="stf-hd"><div><b>👷 ' + esc(ST.me.name) + '</b><div class="muted">' + esc(ST.me.roleTitle) + ' · ✅ соглашение: ' + esc(fmtRu(ST.me.agreed || '')) + '</div></div><div><button class="chip" data-s="close">✕</button> <button class="chip" data-s="logout">🚪 Выйти</button></div></div>' +
+    root.innerHTML = '<div class="stf-in"><div class="stf-hd"><div><b>👷 ' + esc(ST.me.name) + '</b><div class="muted">' + esc(ST.me.roleTitle) + ' · ✅ соглашение: ' + esc(fmtRu(ST.me.agreed || '')) + '</div></div><div><button class="chip" data-s="close">← Назад</button> <button class="chip" data-s="close">✕</button> <button class="chip" data-s="logout">🚪 Выйти</button></div></div>' +
       '<div class="chips">' + tabs.map(function (t) { return '<button class="chip' + (TAB === t[0] ? ' on' : '') + '" data-s="tab" data-p="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="sf-main"></div></div>';
     body();
   }

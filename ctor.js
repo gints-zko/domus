@@ -1,4 +1,4 @@
-/* DOMUS • Мебельная студия — визуальный конструктор мебели v1.0.5.
+/* DOMUS • Мебельная студия — визуальный конструктор мебели v1.0.6.
    Живой SVG-чертёж, расчёт «от/до», три комплектации, заявка в Telegram-бот и воронку «Сделки».
    Подключается по требованию (кнопка «🧩 Конструктор мебели»). */
 (function () {
@@ -170,7 +170,7 @@
   function blockTitle(k) { var g = ''; GROUPS.forEach(function (x) { if (x[2].indexOf(k) >= 0) g = x[1].replace(/^\S+\s/, ''); }); EXTRA.forEach(function (x) { if (x[0] === k) g = x[1]; }); return (g ? g + ': ' : '') + T[k].n; }
   function build() {
     var el = document.createElement('div'); el.className = 'ctor-lb'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Конструктор мебели');
-    el.innerHTML = '<div class="ctor-top"><div class="ctor-hd"><b>🧩 Конструктор мебели</b><button class="chip" data-c="close" aria-label="Закрыть">✕ Закрыть</button></div>' +
+    el.innerHTML = '<div class="ctor-top"><div class="ctor-hd"><button class="chip" data-c="close">← Назад</button><b>🧩 Конструктор мебели</b><button class="chip" data-c="close" aria-label="Закрыть">✕ Закрыть</button></div>' +
       '<div class="ctor-draw" id="ct-draw"></div><div class="ctor-tools"><div class="chips" id="ct-views"></div><div class="chips" id="ct-focus"></div></div></div>' +
       '<div class="ctor-body"><h3>🎨 Стиль и цвета</h3><div class="chips wrap" id="ct-pre"></div><div class="ctor-cols" id="ct-cols"></div><div class="chips wrap" id="ct-opts"></div>' +
       '<h3>1. Выберите мебель</h3><div id="ct-groups"></div><button class="btn" data-c="pocket" id="ct-pbtn">➕ Ещё мебель (Ванная, Спальня, Детская, Офис)</button><div id="ct-pocket" class="ctor-pocket"></div>' +
